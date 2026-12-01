@@ -43,17 +43,23 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pf-resize{position:fixed;z-index:45;background:transparent;touch-action:none}
 .pf-resize.v{width:7px;cursor:col-resize}
 .pf-resize.h{height:7px;cursor:row-resize}
-.pf-resize:hover,.pf-resize.drag{background:rgba(15,92,140,.28)}
-.pf-resize::after{
-  content:'';position:absolute;display:none;pointer-events:none;padding:1px 4px;border-radius:2px;
-  background:var(--accent);color:#fff;font:600 11px/1.2 var(--ui);white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)
-}
-.pf-resize.v::after{content:'\21D4';top:var(--pf-y,50%);left:50%;transform:translate(-50%,-50%)}
-.pf-resize.h::after{content:'\21D5';left:var(--pf-x,50%);top:50%;transform:translate(-50%,-50%)}
-.pf-resize:hover::after,.pf-resize.drag::after{display:block}
 body.pf-resizing{user-select:none}
 body.pf-resizing.pf-col{cursor:col-resize}body.pf-resizing.pf-row{cursor:row-resize}
 body.pf-resizing #overlay{pointer-events:none}
+body.pf-resizing.pf-diag{cursor:nwse-resize}
+/* status bar scales like the top bar */
+.statusbar>*{zoom:var(--sb-zoom,1)}
+/* collapsed panels and bars (drag the edge back out to restore) */
+#app.c-rail .rail,#app.c-insp .inspector{overflow:hidden;border:0}
+#app.c-hdr{grid-template-rows:7px minmax(0,1fr)}
+#app.c-hdr>header{padding:0;min-height:0;height:7px;overflow:hidden}
+#app.c-hdr>header>*{display:none!important}
+#app.c-sb .statusbar{padding:0;min-height:0;height:7px;overflow:hidden}
+#app.c-sb .statusbar>*{display:none!important}
+#paper-grip{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;z-index:6;touch-action:none;
+  background:linear-gradient(135deg,transparent 45%,#9aa3ab 45%,#9aa3ab 55%,transparent 55%,transparent 68%,#9aa3ab 68%,#9aa3ab 78%,transparent 78%)}
+@keyframes pfflash{0%{box-shadow:inset 0 0 0 2px var(--accent);background:#e3f0f8}100%{box-shadow:inset 0 0 0 0 transparent}}
+.pf-flash{animation:pfflash 1.3s ease-out}
 .rail{border-right:1px solid var(--rule)}
 .inspector{border-left:1px solid var(--rule)}
 main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
@@ -272,6 +278,9 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
     <button id="btn-delete-plot" class="warn" title="Delete the selected stored plot state">Delete state</button>
   </div>
   <div class="sep"></div>
+  <button id="btn-tpl-export" title="Save the current setup (styling, axes, legend, reference lines and series recipes) without data">Export template</button>
+  <button id="btn-tpl-import" title="Apply a saved setup to the loaded data">Import template</button>
+  <div class="sep"></div>
   <button id="btn-save">Save session</button>
   <button id="btn-load">Open session</button>
   <button id="btn-focus" title="Hide all controls and show only the plot">Hide controls</button>
@@ -287,6 +296,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
       <div id="drop"><b>Drop files here</b>log, dump, dat, txt, csv, tsv, out — any delimiter</div>
       <input id="file-input" type="file" multiple="" hidden="">
       <input id="session-input" type="file" accept=".json" hidden="">
+      <input id="template-input" type="file" accept=".json" hidden="">
       <div class="row" style="margin-top:6px">
         <button id="btn-paste-open" class="wide">Paste text instead</button>
       </div>
@@ -383,48 +393,6 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
 
 <!-- ============ CENTRE ============ -->
 <main>
-  <div class="toolbar">
-    <select id="plot-type" title="Default style for new and unset series">
-      <option value="line">line</option>
-      <option value="both">line + markers</option>
-      <option value="scatter">scatter</option>
-      <option value="bar">bar</option>
-      <option value="step">step</option>
-      <option value="area">area</option>
-      <option value="stem">stem</option>
-    </select>
-    <select id="palette" title="Colour cycle">
-      <option value="tab10">tab10</option>
-      <option value="okabe">colour-blind safe</option>
-      <option value="viridis">viridis</option>
-      <option value="cool">cool</option>
-      <option value="warm">warm</option>
-      <option value="grayscale">grayscale (print)</option>
-    </select>
-    <button id="btn-recolor" title="Re-apply the palette to all series">Recolour</button>
-    <div class="sep"></div>
-    <button id="btn-zoomreset" title="Reset zoom to data limits">Reset view</button>
-    <label class="chk" title="Drag on the figure to zoom; shift-drag to pan"><input id="drag-zoom" type="checkbox" checked="">drag-zoom</label>
-    <div class="sep"></div>
-    <select id="panel-mode" class="mode-picker" title="Draw series on shared axes or as separate plots">
-      <option value="overlay">On top of each other</option>
-      <option value="separate">Separate plots</option>
-    </select>
-    <select id="panel-cols" title="Panels per row" hidden="">
-      <option value="0">auto</option><option value="1">1 col</option><option value="2">2 cols</option>
-      <option value="3">3 cols</option><option value="4">4 cols</option>
-    </select>
-    <div class="sep"></div>
-    <div class="action-group">
-      <button id="btn-plot" class="pri" title="Redraw the figure from the current settings (Enter)">Plot</button>
-      <button id="btn-export-data">Export data</button>
-      <button id="btn-export-fig">Export figure</button>
-      <button id="btn-python">Python script</button>
-    </div>
-    <div class="spacer" style="flex:1"></div>
-    <span class="coord" id="panel-note"></span>
-    <span class="coord" id="fig-dims">900×560px</span>
-  </div>
 
   <div class="stage">
     <div id="paper" data-natural-width="900" data-natural-height="560" style="width: 900px; height: auto; aspect-ratio: 900 / 560;">
@@ -452,6 +420,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
 </svg></div>
       <div id="overlay"><div id="zoombox"></div></div>
       <div id="readout" style="display: none;"></div>
+      <div id="paper-grip" title="Drag to resize the figure (double-click for 900×560)"></div>
     </div>
   </div>
 
@@ -478,7 +447,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
       <div class="body" id="series-editor" hidden="">
         <div class="row"><div style="flex:1"><label class="f">Series name</label><input id="s-name" type="text" readonly=""></div></div>
         <div id="s-source-note" class="hint" hidden=""></div>
-        <div class="row"><div style="flex:1"><label class="f">Legend label</label><input id="s-label" type="text"></div></div>
+        <div class="hint" style="margin-top:0">Legend label: edit it under <b>Axes → Legend</b>.</div>
         <div class="grid2" style="margin-top:6px">
           <div><label class="f">X column</label><select id="s-x"></select></div>
           <div><label class="f">Y column</label><select id="s-y"></select></div>
@@ -545,6 +514,10 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
           <div><label class="f">Sort by X</label><select id="s-sort"><option value="0">no</option><option value="1">yes</option></select></div>
         </div>
         <button id="s-save-decim" class="wide" style="margin-top:4px" title="Delete skipped rows from this in-memory source">Save Nth-point filter to source</button>
+        <div style="margin-top:6px"><label class="f">Slice by X ranges — e.g. <span class="mono">1:20, 20:30</span></label>
+          <input id="s-slice" type="text" placeholder="blank = whole series"></div>
+        <button id="s-split-slices" class="wide" style="margin-top:4px" title="Make one new series per X range; the original is hidden, not deleted">Split into one series per range</button>
+        <div id="s-slice-note" class="hint"></div>
         <div class="hint">Transforms, processing and point filtering stay non-destructive until their Save button is pressed.</div>
         <hr>
         <div class="row">
@@ -557,28 +530,47 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
   </div>
 
   <div class="pane" id="pane-figure">
-    <div class="sec"><h3>Labels</h3><div class="body">
-      <div class="row"><div style="flex:1"><label class="f">Title</label><input id="f-title" type="text" placeholder="Enter a figure title"></div></div>
-      <div class="row" style="margin-top:6px">
-        <label class="chk"><input id="f-showtitle" type="checkbox" checked="">show title</label>
-        <label class="chk"><input id="f-autotitle" type="checkbox" checked="">automatic from filenames</label>
-      </div>
-      <div class="hint">Typing a title switches to manual mode.</div>
-      <div class="row"><div style="flex:1"><label class="f">X axis label</label><input id="f-xlabel" type="text"></div></div>
-    </div></div>
-    <div class="sec"><h3>X axis</h3><div class="body">
-      <div class="grid2">
-        <div><label class="f">Min</label><input id="f-xmin" type="number" placeholder="auto"></div>
-        <div><label class="f">Max</label><input id="f-xmax" type="number" placeholder="auto"></div>
+    <div class="sec" id="fig-sec-plot"><h3>Plot</h3><div class="body">
+      <div class="grid2" style="gap:4px">
+        <button id="btn-plot" class="pri" title="Redraw the figure from the current settings (Enter)">Plot</button>
+        <button id="btn-export-data">Export data</button>
+        <button id="btn-export-fig">Export figure</button>
+        <button id="btn-python">Python script</button>
       </div>
       <div class="grid2" style="margin-top:6px">
-        <div><label class="f">Tick count</label><input id="f-xticks" type="number" min="2" max="20" value="6"></div>
-        <div><label class="f">Decimals</label><input id="f-xdec" type="number" min="0" max="10" placeholder="auto"></div>
+        <div><label class="f">Default style</label><select id="plot-type" title="Default style for new and unset series">
+      <option value="line">line</option>
+      <option value="both">line + markers</option>
+      <option value="scatter">scatter</option>
+      <option value="bar">bar</option>
+      <option value="step">step</option>
+      <option value="area">area</option>
+      <option value="stem">stem</option>
+    </select></div>
+        <div><label class="f">Colour cycle</label><select id="palette" title="Colour cycle">
+      <option value="tab10">tab10</option>
+      <option value="okabe">colour-blind safe</option>
+      <option value="viridis">viridis</option>
+      <option value="cool">cool</option>
+      <option value="warm">warm</option>
+      <option value="grayscale">grayscale (print)</option>
+    </select></div>
       </div>
       <div class="row" style="margin-top:6px">
-        <label class="chk"><input id="f-xlog" type="checkbox">log scale</label>
-        <label class="chk"><input id="f-xsci" type="checkbox">scientific ticks</label>
+        <button id="btn-recolor" style="flex:1" title="Re-apply the palette to all series">Recolour</button>
+        <button id="btn-zoomreset" style="flex:1" title="Reset zoom to data limits">Reset view</button>
       </div>
+      <label class="chk" style="margin-top:6px" title="Drag on the figure to zoom; shift-drag to pan"><input id="drag-zoom" type="checkbox" checked="">drag-zoom</label>
+      <div style="margin-top:6px"><label class="f">Layout</label>
+        <div class="row"><select id="panel-mode" class="mode-picker" title="Draw series on shared axes or as separate plots">
+      <option value="overlay">On top of each other</option>
+      <option value="separate">Separate plots</option>
+    </select>
+          <select id="panel-cols" title="Panels per row" hidden="">
+      <option value="0">auto</option><option value="1">1 col</option><option value="2">2 cols</option>
+      <option value="3">3 cols</option><option value="4">4 cols</option>
+    </select></div></div>
+      <div class="hint"><span class="mono" id="fig-dims">900×560px</span> <span class="mono" id="panel-note"></span></div>
     </div></div>
     <div class="sec"><h3>Canvas &amp; style</h3><div class="body">
       <div class="grid2">
@@ -610,6 +602,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
         <div><label class="f">Ticks point</label><select id="f-tickdir"><option value="in">inward</option><option value="out">outward</option></select></div>
       </div>
       <label class="chk" style="margin-top:6px"><input id="f-minor" type="checkbox" checked="">minor ticks</label>
+      <div class="hint">Tip: drag the figure's bottom-right corner to resize it.</div>
       <hr>
       <div class="grid2">
         <label class="chk"><input id="f-boldticks" type="checkbox">bold ticks</label>
@@ -618,33 +611,33 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
         <label class="chk"><input id="f-boldtitle" type="checkbox">bold titles</label>
       </div>
     </div></div>
-    <div class="sec"><h3>Legend</h3><div class="body">
-      <label class="chk"><input id="l-show" type="checkbox" checked="">show legend</label>
-      <div class="grid2" style="margin-top:6px">
-        <div><label class="f">Position</label><select id="l-pos">
-          <option value="upper left">upper left</option><option value="upper right">upper right</option>
-          <option value="lower left">lower left</option><option value="lower right">lower right</option>
-          <option value="outside">outside right</option>
-        </select></div>
-        <div><label class="f">Columns</label><input id="l-cols" type="number" min="1" max="4" value="1"></div>
-      </div>
-      <label class="chk" style="margin-top:6px"><input id="l-frame" type="checkbox" checked="">box around legend</label>
-    </div></div>
-    <div class="sec"><h3>Reference lines &amp; notes</h3><div class="body">
-      <div class="grid3">
-        <div><label class="f">Kind</label><select id="r-kind"><option value="h">horizontal</option><option value="v">vertical</option></select></div>
-        <div><label class="f">Value</label><input id="r-val" type="number"></div>
-        <div><label class="f">Label</label><input id="r-lab" type="text"></div>
-      </div>
-      <button id="r-add" class="wide" style="margin-top:6px">Add reference line</button>
-      <div id="r-list" style="margin-top:6px"></div>
-      <div class="hint">Double-click anywhere on the figure to drop a note at that data point.</div>
-      <div id="a-list" style="margin-top:6px"></div>
-    </div></div>
   </div>
 
   <div class="pane" id="pane-axes">
-    <div class="sec"><h3>Y axes</h3><div class="body">
+    <div class="sec" id="ax-sec-title"><h3>Title</h3><div class="body">
+      <div class="row"><div style="flex:1"><label class="f">Title</label><input id="f-title" type="text" placeholder="Enter a figure title"></div></div>
+      <div class="row" style="margin-top:6px">
+        <label class="chk"><input id="f-showtitle" type="checkbox" checked="">show title</label>
+        <label class="chk"><input id="f-autotitle" type="checkbox" checked="">automatic from filenames</label>
+      </div>
+      <div class="hint">Typing a title switches to manual mode.</div>
+    </div></div>
+    <div class="sec" id="ax-sec-x"><h3>X axis</h3><div class="body">
+      <div class="row" style="margin-bottom:6px"><div style="flex:1"><label class="f">X axis label</label><input id="f-xlabel" type="text"></div></div>
+      <div class="grid2">
+        <div><label class="f">Min</label><input id="f-xmin" type="number" placeholder="auto"></div>
+        <div><label class="f">Max</label><input id="f-xmax" type="number" placeholder="auto"></div>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">Tick count</label><input id="f-xticks" type="number" min="2" max="20" value="6"></div>
+        <div><label class="f">Decimals</label><input id="f-xdec" type="number" min="0" max="10" placeholder="auto"></div>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="chk"><input id="f-xlog" type="checkbox">log scale</label>
+        <label class="chk"><input id="f-xsci" type="checkbox">scientific ticks</label>
+      </div>
+    </div></div>
+    <div class="sec" id="ax-sec-y"><h3>Y axes</h3><div class="body">
       <div id="axes-list"><div class="axcard">
       <div class="row"><span class="swatch" style="background:#111111" title="Axis colour follows its plot"></span><span class="tag">y</span>
         <input type="text" placeholder="axis label" value="" data-k="label">
@@ -661,6 +654,33 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
       </div></div></div>
       <button id="btn-add-axis" class="wide">Add another Y axis</button>
       <div class="hint">Series are assigned to an axis in the Series tab. A second axis lets you put, say, temperature and pressure on one figure without one flattening the other.</div>
+    </div></div>
+    <div class="sec" id="ax-sec-legend"><h3>Legend</h3><div class="body">
+      <label class="chk"><input id="l-show" type="checkbox" checked="">show legend</label>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">Position</label><select id="l-pos">
+          <option value="upper left">upper left</option><option value="upper right">upper right</option>
+          <option value="lower left">lower left</option><option value="lower right">lower right</option>
+          <option value="outside">outside right</option>
+        </select></div>
+        <div><label class="f">Columns</label><input id="l-cols" type="number" min="1" max="4" value="1"></div>
+      </div>
+      <label class="chk" style="margin-top:6px"><input id="l-frame" type="checkbox" checked="">box around legend</label>
+      <hr>
+      <label class="f">Legend labels per series (blank = automatic, shown in grey)</label>
+      <div id="l-labels"></div>
+      <button id="l-auto" class="wide" style="margin-top:6px">Reset all labels to automatic</button>
+    </div></div>
+    <div class="sec" id="ax-sec-refs"><h3>Reference lines &amp; notes</h3><div class="body">
+      <div class="grid3">
+        <div><label class="f">Kind</label><select id="r-kind"><option value="h">horizontal</option><option value="v">vertical</option></select></div>
+        <div><label class="f">Value</label><input id="r-val" type="number"></div>
+        <div><label class="f">Label</label><input id="r-lab" type="text"></div>
+      </div>
+      <button id="r-add" class="wide" style="margin-top:6px">Add reference line</button>
+      <div id="r-list" style="margin-top:6px"></div>
+      <div class="hint">Double-click an empty spot inside the plot to drop a note there. Double-clicking a line opens its series; the title, axes or legend open their section here.</div>
+      <div id="a-list" style="margin-top:6px"></div>
     </div></div>
   </div>
 
@@ -2299,21 +2319,27 @@ function buildFigure(spec) {
 
   /* legend */
   const lg = S.legend || {};
+  let legendBox = null;
   if (lg.show !== false) {
     const entries = [];
     series.forEach((s, i) => entries.push({
-      label: s.label || 'series ' + (i + 1), color: s.color || PALETTES.tab10[i % 10],
+      id: s._id, label: s.label || 'series ' + (i + 1), color: s.color || PALETTES.tab10[i % 10],
       type: s.type || S.plotType, marker: s.marker, dash: s.dash, hollow: s.hollow
     }));
-    fits.forEach(f => { if (f.label) entries.push({ label: f.label, color: f.color || '#111', type: 'line', dash: f.dash || 'dashed' }); });
-    if (entries.length) out.push(legendSVG(entries, { L, R, T, B }, fs, lg, spine, S.legendBg || '#ffffff'));
+    fits.forEach(f => { if (f.label) entries.push({ id: f._sid, fit: true, label: f.label, color: f.color || '#111', type: 'line', dash: f.dash || 'dashed' }); });
+    if (entries.length) {
+      out.push(legendSVG(entries, { L, R, T, B }, fs, lg, spine, S.legendBg || '#ffffff'));
+      const m = legendMetrics(entries, fs, lg), at = legendOrigin(lg.pos, { L, R, T, B }, m);
+      legendBox = { x: at.x, y: at.y, w: m.w, h: m.h, rows: m.rows, rowH: m.rowH, colW: m.colW,
+        ids: entries.map(e => e.id), fits: entries.map(e => !!e.fit) };
+    }
   }
 
   out.push('</svg>');
   return {
     svg: out.join('\n'),
     layout: { L, R, T, B, w: pw, h: ph, width: W, height: H },
-    xScale: xs, yScales: ys, axesUsed: usedAxes
+    xScale: xs, yScales: ys, axesUsed: usedAxes, legend: legendBox
   };
 }
 
@@ -2378,17 +2404,7 @@ function minorBetween(ticks, step, sc) {
 
 function legendSVG(entries, box, fs, lg, spine, bg) {
   const { cols, rows, sampleW, gap, rowH, colW, w, h } = legendMetrics(entries, fs, lg);
-  const pos = lg.pos || 'best';
-  let x, y;
-  const pad = 8;
-  switch (pos) {
-    case 'upper left': case 'best': x = box.L + pad; y = box.T + pad; break;
-    case 'upper right': x = box.R - w - pad; y = box.T + pad; break;
-    case 'lower left': x = box.L + pad; y = box.B - h - pad; break;
-    case 'lower right': x = box.R - w - pad; y = box.B - h - pad; break;
-    case 'outside': x = box.R + 10; y = box.T; break;
-    default: x = box.L + pad; y = box.T + pad;
-  }
+  const { x, y } = legendOrigin(lg.pos, box, { w, h });
   const g = [`<g>`];
   if (lg.frame !== false) g.push(`<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="${bg}" fill-opacity="${lg.alpha === undefined ? 0.88 : lg.alpha}" stroke="${spine}" stroke-width="0.7"/>`);
   entries.forEach((e, i) => {
@@ -2406,6 +2422,16 @@ function legendSVG(entries, box, fs, lg, spine, bg) {
   });
   g.push('</g>');
   return g.join('');
+}
+function legendOrigin(pos, box, m) {
+  const pad = 8, w = m.w, h = m.h;
+  switch (pos || 'best') {
+    case 'upper right': return { x: box.R - w - pad, y: box.T + pad };
+    case 'lower left': return { x: box.L + pad, y: box.B - h - pad };
+    case 'lower right': return { x: box.R - w - pad, y: box.B - h - pad };
+    case 'outside': return { x: box.R + 10, y: box.T };
+    default: return { x: box.L + pad, y: box.T + pad };
+  }
 }
 function legendMetrics(entries, fs, lg) {
   const cols = Math.max(1, lg.cols || 1);
@@ -2504,7 +2530,7 @@ function numericCols(f) { return f.columns.map((c, i) => ({ c, i })).filter(o =>
 const seriesCache = new Map();
 function seriesSig(s) {
   const f = fileById(s.fileId);
-  return [s.fileId, f ? f.stamp : 0, s.xi, s.yi, s.ei, s.xop, s.yop, s.proc, s.procp, s.decim, s.sort, groupKey(s)].join('\u0000');
+  return [s.fileId, f ? f.stamp : 0, s.xi, s.yi, s.ei, s.xop, s.yop, s.proc, s.procp, s.decim, s.sort, groupKey(s), s.slice || ''].join('\u0000');
 }
 /* Group-by: a series may be restricted to the rows whose group column equals
    one value (s.gi = column index, s.gv = stored value / level code, s.gl = label). */
@@ -2548,6 +2574,7 @@ function computeSeriesRaw(s) {
   try { ty = C.makeTransform(s.yop, 'y'); } catch (e) { say('Y transform: ' + e.message, 'err'); }
 
   const out = [];
+  const slice = sliceRanges(s);
   const n = Math.min(xc.values.length, yc.values.length);
   for (let i = 0; i < n; i++) {
     if (gc && gc.values[i] !== s.gv) continue;
@@ -2555,6 +2582,7 @@ function computeSeriesRaw(s) {
     if (tx) x = tx(x, y, i);
     if (ty) y = ty(y, x, i);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (slice.length && !inXRanges(x, slice)) continue;
     const row = [x, y];
     if (ec && Number.isFinite(ec.values[i])) row.push(ec.values[i]);
     row.rawIndex = i;
@@ -2642,10 +2670,13 @@ function saveTransformToSource(which) {
 function processSourcePoints(s) {
   const f = fileById(s.fileId), xc = f && f.columns[s.xi], yc = f && f.columns[s.yi];
   if (!f || !xc || !yc) return { base: [], points: [] };
-  const base = [], gc = groupCol(s, f);
+  const base = [], gc = groupCol(s, f), slice = sliceRanges(s);
+  let tx = null;
+  try { tx = C.makeTransform(s.xop, 'x'); } catch (_) {}
   for (let i = 0; i < f.nrow; i++) {
     if (gc && gc.values[i] !== s.gv) continue;
     const x = xc.values[i], y = yc.values[i];
+    if (slice.length && !inXRanges(tx ? tx(x, y, i) : x, slice)) continue;
     if (Number.isFinite(x) && Number.isFinite(y)) { const p = [x, y]; p.rawIndex = i; base.push(p); }
   }
   if (s.sort) base.sort((a, b) => a[0] - b[0]);
@@ -2673,6 +2704,7 @@ function saveProcessingToSource() {
   const f = fileById(s.fileId), xc = f && f.columns[s.xi], yc = f && f.columns[s.yi];
   if (!f || !xc || !yc) return;
   if (s.proc === 'bin' && groupCol(s, f)) { say('Bin averaging cannot be saved for a grouped series — it would overwrite the other groups’ rows.', 'warn'); return; }
+  if (s.proc === 'bin' && sliceRanges(s).length) { say('Bin averaging cannot be saved for a sliced series — it would overwrite rows outside the slice.', 'warn'); return; }
   if (!confirm('Save “' + s.proc + '” into source “' + f.name + '”? The selected source columns will be changed.')) return;
   const out = processSourcePoints(s), pts = out.points;
   if (!pts.length) { say('Processing produced no finite points, so the source was not changed.', 'err'); return; }
@@ -2722,9 +2754,63 @@ function seriesName(s) {
   const x = f.columns[s.xi] ? f.columns[s.xi].name : '?';
   const y = f.columns[s.yi] ? f.columns[s.yi].name : '?';
   const gc = groupCol(s, f);
-  return f.short + '_(' + x + ')_Vs_(' + y + ')' + (gc ? '_[' + gc.name + '=' + s.gl + ']' : '');
+  return f.short + '_(' + x + ')_Vs_(' + y + ')' + (gc ? '_[' + gc.name + '=' + s.gl + ']' : '') +
+    (sliceText(s) ? '_[x=' + sliceText(s) + ']' : '');
 }
-function seriesLabel(s) { return s.label || seriesName(s); }
+function seriesLabel(s) { return s.label || autoLegend(s); }
+
+/* ---------- slicing ----------------------------------------- */
+function sliceText(s) { return String(s.slice || '').replace(/\s+/g, ''); }
+function sliceRanges(s) { return s.slice ? parseXRanges(s.slice).ranges : []; }
+
+/* ---------- automatic legend names ---------------------------
+   Among the visible series, only the parts of the series name that
+   differ (source, group, slice, X / Y column) are kept. If every part
+   differs, or nothing does, the full series name is used. */
+let autoLegendCache = { sig: null, map: null };
+function trimCommonTokens(strs) {
+  const toks = strs.map(s => String(s).split(/([_\-.\s]+)/).filter(t => t !== ''));
+  const minLen = Math.min(...toks.map(t => t.length));
+  let pre = 0;
+  while (pre < minLen && toks.every(t => t[pre] === toks[0][pre])) pre++;
+  let suf = 0;
+  while (suf < minLen - pre && toks.every(t => t[t.length - 1 - suf] === toks[0][toks[0].length - 1 - suf])) suf++;
+  const mids = toks.map(t => t.slice(pre, t.length - suf).join('').replace(/^[_\-.\s]+|[_\-.\s]+$/g, ''));
+  return mids.some(m => !m) ? strs.slice() : mids;
+}
+function autoLegendMap() {
+  const list = state.series.filter(s => s.visible);
+  const sig = list.map(s => s.id + ':' + seriesName(s)).join('\u0001');
+  if (autoLegendCache.sig === sig) return autoLegendCache.map;
+  const map = new Map();
+  const parts = list.map(s => {
+    const f = fileById(s.fileId), gc = groupCol(s, f);
+    return { file: f ? f.short : '', gcol: gc ? gc.name : '', group: gc ? String(s.gl) : '', slice: sliceText(s),
+      x: colName(s.fileId, s.xi), y: colName(s.fileId, s.yi) };
+  });
+  const keys = ['file', 'group', 'slice', 'x', 'y'];
+  const present = keys.filter(k => parts.some(p => p[k] !== ''));
+  const diff = present.filter(k => new Set(parts.map(p => k === 'group' ? p.gcol + '=' + p.group : p[k])).size > 1);
+  if (list.length < 2 || !diff.length || diff.length === present.length) {
+    list.forEach(s => map.set(s.id, seriesName(s)));
+  } else {
+    const files = diff.includes('file') ? trimCommonTokens(parts.map(p => p.file)) : null;
+    const oneGroupCol = new Set(parts.map(p => p.gcol).filter(Boolean)).size <= 1;
+    list.forEach((s, i) => {
+      const p = parts[i], bits = [];
+      if (files) bits.push(files[i]);
+      if (diff.includes('group') && p.gcol) bits.push(oneGroupCol ? p.group : p.gcol + '=' + p.group);
+      if (diff.includes('slice')) bits.push(p.slice ? 'x ' + p.slice.replace(/,/g, ', ') : 'all x');
+      if (diff.includes('x')) bits.push(p.y + ' vs ' + p.x);
+      else if (diff.includes('y')) bits.push(p.y);
+      const lab = bits.filter(Boolean).join(' · ');
+      map.set(s.id, lab || seriesName(s));
+    });
+  }
+  autoLegendCache = { sig, map };
+  return map;
+}
+function autoLegend(s) { return (s.visible && autoLegendMap().get(s.id)) || seriesName(s); }
 
 function nextColor() {
   const pal = P.PALETTES[state.fig.palette] || P.PALETTES.tab10;
@@ -2849,7 +2935,7 @@ function addSeries(fileId, xi, yi, opts) {
     id: uid++, fileId, xi, yi, ei: -1, label: '', color: nextColor(), type: '',
     marker: 'circle', dash: 'solid', lw: 1.5, ms: 4, alpha: 1, z: 0,
     hollow: false, errbars: false, axis: 'y', visible: true,
-    xop: '', yop: '', proc: 'none', procp: 11, decim: 1, sort: 0, fit: null
+    xop: '', yop: '', proc: 'none', procp: 11, decim: 1, sort: 0, slice: '', fit: null
   }, opts || {});
   state.series.push(s);
   state.selSeries = s.id;
@@ -2888,7 +2974,7 @@ function buildSpec(overrides) {
     if (s.fit && s.fit.result) {
       fits.push({
         label: s.fit.showLabel ? (seriesLabel(s) + ': ' + s.fit.result.equation) : '',
-        points: s.fit.curve, color: shade(s.color), dash: 'dashed', axis: s.axis, lineWidth: 1.8
+        points: s.fit.curve, color: shade(s.color), dash: 'dashed', axis: s.axis, lineWidth: 1.8, _sid: s.id
       });
     }
   });
@@ -3003,7 +3089,7 @@ function doRender() {
     $('ser-count').textContent = state.series.length;
     $('src-count').textContent = state.files.length;
     $('panel-note').textContent = nvisNow + ' panels';
-    renderSourceList(); renderSeriesList(); renderAxesList();
+    renderSourceList(); renderSeriesList(); renderAxesList(); renderLegendLabels();
     renderRefList(); renderAnnoList(); renderStatsTable(); renderFitTable();
     return;
   }
@@ -3023,7 +3109,7 @@ function doRender() {
   if (!state.series.length) say('No series yet. Pick X and Y columns, then “Add series”.');
   else if (!nvis) say('All series hidden.', 'warn');
   else if (!npts) say('Series contain no finite points — check transforms or the parsed columns.', 'warn');
-  renderSourceList(); renderSeriesList(); renderAxesList();
+  renderSourceList(); renderSeriesList(); renderAxesList(); renderLegendLabels();
   renderRefList(); renderAnnoList(); renderStatsTable(); renderFitTable();
 }
 
@@ -3175,6 +3261,226 @@ function renderAxesList() {
   });
 }
 
+/* Per-series legend labels live in Axes → Legend. Blank = automatic name. */
+function renderLegendLabels() {
+  const box = $('l-labels'); if (!box) return;
+  const sig = state.series.map(s => s.id + ':' + s.color).join('|');
+  const act = document.activeElement;
+  if (box.dataset.sig === sig && act && box.contains(act)) {
+    box.querySelectorAll('input[data-sid]').forEach(inp => {
+      const s = state.series.find(q => q.id === +inp.dataset.sid);
+      if (s) inp.placeholder = autoLegend(s);
+    });
+    return;
+  }
+  box.dataset.sig = sig;
+  box.innerHTML = '';
+  if (!state.series.length) { box.innerHTML = '<div class="hint">No series yet.</div>'; return; }
+  state.series.forEach(s => {
+    const row = el('div', { className: 'row' }); row.style.marginTop = '4px';
+    const sw = el('span', { className: 'swatch', title: seriesName(s) }); sw.style.background = s.color;
+    const inp = el('input', { type: 'text', value: s.label || '', placeholder: autoLegend(s), title: seriesName(s) });
+    inp.dataset.sid = s.id;
+    if (!s.visible) inp.style.opacity = '0.55';
+    inp.oninput = () => { s.label = inp.value; render(); };
+    row.append(sw, inp);
+    box.appendChild(row);
+  });
+}
+
+function updateSliceNote(s) {
+  const out = $('s-slice-note'); if (!out) return;
+  if (!s || !String(s.slice || '').trim()) { out.textContent = ''; return; }
+  const r = parseXRanges(s.slice);
+  out.textContent = (r.ranges.length ? 'Showing x in ' + r.ranges.map(q => '[' + C.fmtSig(q[0], 6) + ', ' + C.fmtSig(q[1], 6) + ']').join(' ∪ ') + '.' : 'No valid range yet.') +
+    (r.bad.length ? ' Ignored: ' + r.bad.join(', ') + '.' : '');
+}
+
+/* ---------- jump to the controls for what was double-clicked ---- */
+function showPane(id) {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === id));
+}
+function flash(node) {
+  if (!node) return;
+  node.classList.remove('pf-flash'); void node.offsetWidth; node.classList.add('pf-flash');
+  setTimeout(() => node.classList.remove('pf-flash'), 1400);
+}
+function openSeries(s, pane) {
+  if (!s) return;
+  if (resizer) { resizer.ensureOpen('insp'); resizer.ensureOpen('rail'); }
+  state.selSeries = s.id;
+  if (state.selFile !== s.fileId && fileById(s.fileId)) { state.selFile = s.fileId; refreshColumnPickers(); syncParsePanel(); }
+  showPane(pane || 'pane-series');
+  $('sec-series').classList.remove('closed');
+  syncSeriesEditor(); render();
+  setTimeout(() => {
+    const it = document.querySelector('#series-list .item.on');
+    if (it) { it.scrollIntoView({ block: 'nearest' }); flash(it); }
+    const target = pane === 'pane-fit' ? document.querySelector('#pane-fit .sec') : $('series-editor').closest('.sec');
+    if (target) { target.classList.remove('closed'); target.scrollIntoView({ block: 'start' }); flash(target); }
+  }, 40);
+  say('Opened “' + seriesName(s) + '”' + (pane === 'pane-fit' ? ' (fit)' : '') + '.', 'ok');
+}
+function openAxesSection(which, seriesId) {
+  if (resizer) resizer.ensureOpen('insp');
+  showPane('pane-axes');
+  const sec = $('ax-sec-' + which); if (!sec) return;
+  sec.classList.remove('closed');
+  sec.scrollIntoView({ block: 'start' });
+  flash(sec);
+  let f = null;
+  if (which === 'title') f = $('f-title');
+  else if (which === 'x') f = $('f-xlabel');
+  else if (which === 'y') f = sec.querySelector('#axes-list input[data-k="label"]');
+  else if (which === 'legend') f = seriesId !== undefined && seriesId !== null ? sec.querySelector('input[data-sid="' + seriesId + '"]') : $('l-pos');
+  if (f) { f.focus({ preventScroll: true }); if (f.select) f.select(); }
+}
+
+/* What sits under figure pixel (px,py)? Returns {kind:'series'|'fit'|'legend'|'title'|'x'|'y'|'plot'|null}. */
+function segDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx - px, qy = ay + t * dy - py;
+  return qx * qx + qy * qy;
+}
+function nearestLine(fig, list, px, py) {
+  const base = fig.axesUsed[0].id, lim = 9 * 9;
+  let best = null;
+  const consider = (d, s, kind) => { if (d <= lim && (!best || d < best.d)) best = { d, s, kind }; };
+  list.forEach(({ s, sc }) => {
+    if (!s.visible) return;
+    const scale = sc || fig.yScales[s.axis] || fig.yScales[base];
+    const type = s.type || state.fig.plotType;
+    const zero = Math.min(fig.layout.B, Math.max(fig.layout.T, scale.to(scale.log ? scale.lo : 0)));
+    let prev = null;
+    for (const p of computeSeries(s)) {
+      const qx = fig.xScale.to(p[0]), qy = scale.to(p[1]);
+      if (!Number.isFinite(qx) || !Number.isFinite(qy)) { prev = null; continue; }
+      consider((qx - px) * (qx - px) + (qy - py) * (qy - py), s, 'series');
+      if (type === 'bar' && Math.abs(qx - px) < 14 && py >= Math.min(qy, zero) - 2 && py <= Math.max(qy, zero) + 2) consider(0, s, 'series');
+      if (type === 'stem' && Math.abs(qx - px) < 4 && py >= Math.min(qy, zero) && py <= Math.max(qy, zero)) consider(Math.pow(qx - px, 2), s, 'series');
+      if (prev && type !== 'scatter' && type !== 'bar' && type !== 'stem') consider(segDist2(px, py, prev[0], prev[1], qx, qy), s, 'series');
+      prev = [qx, qy];
+    }
+    if (s.fit && s.fit.curve) {
+      let pv = null;
+      for (const p of s.fit.curve) {
+        const qx = fig.xScale.to(p[0]), qy = scale.to(p[1]);
+        if (!Number.isFinite(qx) || !Number.isFinite(qy)) { pv = null; continue; }
+        if (pv) consider(segDist2(px, py, pv[0], pv[1], qx, qy), s, 'fit');
+        pv = [qx, qy];
+      }
+    }
+  });
+  return best;
+}
+function hitInFigure(fig, list, px, py) {
+  const L = fig.layout, lg = fig.legend;
+  if (lg && px >= lg.x && px <= lg.x + lg.w && py >= lg.y && py <= lg.y + lg.h) {
+    const c = Math.max(0, Math.floor((px - lg.x - 6) / lg.colW));
+    const r = Math.max(0, Math.min(lg.rows - 1, Math.floor((py - lg.y - 4) / lg.rowH)));
+    const k = c * lg.rows + r;
+    return { kind: 'legend', id: lg.ids[k] };
+  }
+  if (px >= L.L && px <= L.R && py >= L.T && py <= L.B) {
+    const hit = nearestLine(fig, list, px, py);
+    return hit ? { kind: hit.kind, series: hit.s } : { kind: 'plot' };
+  }
+  if (py < L.T) return { kind: 'title' };
+  if (py > L.B) return { kind: 'x' };
+  return { kind: 'y' };
+}
+function hitTest(px, py) {
+  if (lastFig) return hitInFigure(lastFig, state.series.map(s => ({ s })), px, py);
+  if (lastGrid) {
+    for (const meta of lastGrid.panelMeta) {
+      const fig = meta.figure, lx = px - meta.x, ly = py - meta.y;
+      if (lx < 0 || ly < 0 || lx > fig.layout.width || ly > fig.layout.height) continue;
+      const plotted = meta.panel.series && meta.panel.series[0];
+      const s = plotted && state.series.find(x => x.id === plotted._id);
+      const sc = fig.yScales[fig.axesUsed[0].id];
+      const hit = hitInFigure(fig, s ? [{ s, sc }] : [], lx, ly);
+      if (hit.kind === 'legend' && s) hit.id = s.id;
+      if (hit.kind === 'y' && s) return { kind: 'series', series: s };
+      return hit;
+    }
+    return { kind: 'title' };
+  }
+  return { kind: null };
+}
+
+/* ---------- templates: a setup without data ------------------ */
+const TPL_STYLE = ['color', 'type', 'marker', 'dash', 'lw', 'ms', 'alpha', 'z', 'hollow', 'errbars', 'axis'];
+const TPL_RECIPE = TPL_STYLE.concat(['label', 'visible', 'xop', 'yop', 'proc', 'procp', 'decim', 'sort', 'slice']);
+function buildTemplate() {
+  return {
+    format: 'plotforge-template/1', saved: new Date().toISOString(),
+    fig: cloneJSON(state.fig), legend: cloneJSON(state.legend), axes: cloneJSON(state.axes), refs: cloneJSON(state.refs),
+    series: state.series.map(s => {
+      const f = fileById(s.fileId), cn = i => (f && i >= 0 && f.columns[i]) ? f.columns[i].name : null;
+      const gc = groupCol(s, f);
+      const r = { file: f ? f.name : null, x: cn(s.xi), y: cn(s.yi), err: cn(s.ei), group: gc ? gc.name : null, groupLabel: gc ? String(s.gl) : null };
+      TPL_RECIPE.forEach(k => { r[k] = s[k]; });
+      if (s.fit && s.fit.model) r.fit = { model: s.fit.model, x0: s.fit.x0, x1: s.fit.x1, extrap: !!s.fit.extrap, showLabel: s.fit.showLabel !== false };
+      return r;
+    })
+  };
+}
+function exportTemplate() {
+  download(dated('plotforge-template.json'), JSON.stringify(buildTemplate(), null, 1), 'application/json');
+  say('Template saved: figure, axes, legend, reference lines and ' + state.series.length + ' series recipe(s) — no data.', 'ok');
+}
+function importTemplate(text) {
+  let t;
+  try { t = JSON.parse(text); } catch (e) { say('That file is not valid JSON.', 'err'); return; }
+  if (!t || t.format !== 'plotforge-template/1') { say('Not a PlotForge template file.', 'err'); return; }
+  state.fig = Object.assign(cloneJSON(DEFAULT_FIG), cloneJSON(t.fig || {}));
+  state.legend = Object.assign(cloneJSON(DEFAULT_LEGEND), cloneJSON(t.legend || {}));
+  state.axes = cloneJSON(t.axes && t.axes.length ? t.axes : DEFAULT_AXES);
+  state.refs = cloneJSON(t.refs || []);
+  state.zoom = null;
+  const recipes = Array.isArray(t.series) ? t.series : [];
+  let msg = 'Template applied to the figure, axes, legend and reference lines.';
+  if (recipes.length && state.files.length &&
+      confirm('Rebuild the template’s ' + recipes.length + ' series from the loaded sources (columns matched by name)?\n\nOK = replace the current series.\nCancel = keep current series and only restyle them in order.')) {
+    const fallback = fileById(state.selFile) || state.files[0];
+    const built = [], skipped = [];
+    recipes.forEach(r => {
+      const f = state.files.find(g => g.name === r.file) || fallback;
+      const idx = n => (n === null || n === undefined) ? -1 : f.columns.findIndex(c => c.name === n);
+      const xi = idx(r.x), yi = idx(r.y);
+      if (xi < 0 || yi < 0) { skipped.push((r.y || '?') + ' vs ' + (r.x || '?')); return; }
+      const s = {
+        id: uid++, fileId: f.id, xi, yi, ei: idx(r.err), label: '', color: nextColor(), type: '',
+        marker: 'circle', dash: 'solid', lw: 1.5, ms: 4, alpha: 1, z: 0, hollow: false, errbars: false, axis: 'y', visible: true,
+        xop: '', yop: '', proc: 'none', procp: 11, decim: 1, sort: 0, slice: '', fit: null
+      };
+      TPL_RECIPE.forEach(k => { if (r[k] !== undefined && r[k] !== null) s[k] = r[k]; });
+      if (r.group) {
+        const gi = idx(r.group), g = gi >= 0 ? groupValues(f.columns[gi]).find(q => q.label === String(r.groupLabel)) : null;
+        if (!g) { skipped.push((r.y || '?') + ' [' + r.group + '=' + r.groupLabel + ']'); return; }
+        s.gi = gi; s.gv = g.v; s.gl = g.label;
+      }
+      if (r.fit && r.fit.model) s.fit = cloneJSON(r.fit);
+      built.push(s);
+    });
+    state.series = built;
+    state.selSeries = built.length ? built[0].id : null;
+    msg = 'Template applied: ' + built.length + ' series rebuilt' + (skipped.length ? '; skipped (columns not found): ' + skipped.join(', ') : '') + '.';
+  } else if (recipes.length && state.series.length) {
+    state.series.forEach((s, i) => { const r = recipes[i]; if (r) TPL_STYLE.forEach(k => { if (r[k] !== undefined && r[k] !== null) s[k] = r[k]; }); });
+    msg = 'Template applied; ' + Math.min(recipes.length, state.series.length) + ' existing series restyled in order.';
+  }
+  state.series.forEach(s => { if (!state.axes.some(a => a.id === s.axis)) s.axis = 'y'; });
+  seriesCache.clear();
+  syncFigureInputs(); refreshColumnPickers(); syncParsePanel();
+  rehydrateFits(state.series);
+  syncSeriesEditor(); render();
+  say(msg, msg.includes('skipped') ? 'warn' : 'ok');
+}
+
 function refreshAxisChooser() {
   const select = $('axis-series');
   select.innerHTML = state.series.map(s => {
@@ -3292,7 +3598,6 @@ function syncSeriesEditor() {
   $('s-name').value = seriesName(s);
   $('s-source-note').hidden = !(f && f.note);
   $('s-source-note').textContent = f && f.note ? 'Source comment: ' + f.note : '';
-  $('s-label').value = s.label;
   $('s-x').innerHTML = optionsFor(f, s.xi);
   $('s-y').innerHTML = optionsFor(f, s.yi);
   $('s-err').innerHTML = optionsFor(f, s.ei, true);
@@ -3304,6 +3609,7 @@ function syncSeriesEditor() {
   $('s-xop').value = s.xop; $('s-yop').value = s.yop;
   $('s-proc').value = s.proc; $('s-procp').value = s.procp;
   $('s-decim').value = s.decim; $('s-sort').value = s.sort;
+  $('s-slice').value = s.slice || ''; updateSliceNote(s);
   $('fit-model').value = s.fit ? s.fit.model : '';
   if (s.fit) { $('fit-x0').value = s.fit.x0 ?? ''; $('fit-x1').value = s.fit.x1 ?? ''; $('fit-extrap').checked = !!s.fit.extrap; $('fit-label').checked = !!s.fit.showLabel; }
   showFitResult(s);
@@ -3318,11 +3624,12 @@ function bindSeries(id, key, cast) {
     if (cast === 'num') v = +v;
     if (cast === 'int') v = parseInt(v, 10);
     s[key] = v;
-    if (key === 'xi' || key === 'yi' || key === 'xop' || key === 'yop' || key === 'proc' || key === 'procp' || key === 'decim' || key === 'sort') {
+    if (key === 'xi' || key === 'yi' || key === 'xop' || key === 'yop' || key === 'proc' || key === 'procp' || key === 'decim' || key === 'sort' || key === 'slice') {
       if (s.fit) runFit(true);
     }
-    if (key === 'xi' || key === 'yi') {
-      rememberPick(fileById(s.fileId), key === 'xi' ? s.xi : undefined, key === 'yi' ? s.yi : undefined);
+    if (key === 'slice') updateSliceNote(s);
+    if (key === 'xi' || key === 'yi' || key === 'slice') {
+      if (key !== 'slice') rememberPick(fileById(s.fileId), key === 'xi' ? s.xi : undefined, key === 'yi' ? s.yi : undefined);
       $('s-name').value = seriesName(s);
       $('sel-title').textContent = seriesName(s);
       renderSeriesList();
@@ -3572,6 +3879,15 @@ function setupOverlay() {
 
   ov.addEventListener('mouseleave', () => { out.style.display = 'none'; $('cursor').textContent = ''; clearHoverValues(); });
   ov.addEventListener('dblclick', ev => {
+    if (lastFig || lastGrid) {
+      const r = ov.getBoundingClientRect();
+      const W = lastFig ? lastFig.layout.width : lastGrid.width, Hh = lastFig ? lastFig.layout.height : lastGrid.height;
+      const hit = hitTest((ev.clientX - r.left) * W / Math.max(1, r.width), (ev.clientY - r.top) * Hh / Math.max(1, r.height));
+      if (hit.kind === 'series') { openSeries(hit.series); return; }
+      if (hit.kind === 'fit') { openSeries(hit.series, 'pane-fit'); return; }
+      if (hit.kind === 'legend') { openAxesSection('legend', hit.id); return; }
+      if (hit.kind === 'title' || hit.kind === 'x' || hit.kind === 'y') { openAxesSection(hit.kind); return; }
+    }
     const d = dataAt(ev); if (!d) return;
     const text = prompt('Note text (\\n for a second line):');
     if (!text) return;
@@ -4587,17 +4903,48 @@ function boot() {
     say('All series deleted. Source data was kept.', 'ok');
   };
 
-  bindSeries('s-label', 'label'); bindSeries('s-x', 'xi', 'int'); bindSeries('s-y', 'yi', 'int');
+  bindSeries('s-x', 'xi', 'int'); bindSeries('s-y', 'yi', 'int');
   bindSeries('s-err', 'ei', 'int'); bindSeries('s-axis', 'axis'); bindSeries('s-type', 'type');
   bindSeries('s-marker', 'marker'); bindSeries('s-dash', 'dash'); bindSeries('s-color', 'color');
   bindSeries('s-lw', 'lw', 'num'); bindSeries('s-ms', 'ms', 'num'); bindSeries('s-alpha', 'alpha', 'num');
   bindSeries('s-z', 'z', 'num'); bindSeries('s-hollow', 'hollow'); bindSeries('s-errbars', 'errbars');
   bindSeries('s-xop', 'xop'); bindSeries('s-yop', 'yop'); bindSeries('s-proc', 'proc');
   bindSeries('s-procp', 'procp', 'num'); bindSeries('s-decim', 'decim', 'num'); bindSeries('s-sort', 'sort', 'int');
+  bindSeries('s-slice', 'slice');
   $('s-save-x').onclick = () => saveTransformToSource('x');
   $('s-save-y').onclick = () => saveTransformToSource('y');
   $('s-save-proc').onclick = saveProcessingToSource;
   $('s-save-decim').onclick = saveDecimationToSource;
+  $('s-split-slices').onclick = () => {
+    const s = selSeries(); if (!s) { say('Select a series first.', 'warn'); return; }
+    const ranges = sliceRanges(s);
+    if (!ranges.length) { say('Enter X ranges in “Slice by X ranges” first, e.g. 1:20, 20:30.', 'warn'); return; }
+    const made = ranges.map(r => Object.assign({}, s, {
+      id: uid++, color: nextColor(), fit: null, label: '', visible: true,
+      slice: C.fmtSig(r[0], 10) + ':' + C.fmtSig(r[1], 10)
+    }));
+    s.visible = false;
+    state.series.splice(state.series.indexOf(s) + 1, 0, ...made);
+    state.selSeries = made[0].id;
+    syncSeriesEditor(); render();
+    say('Split into ' + made.length + ' series, one per X range. The original series is hidden, not deleted.', 'ok');
+  };
+  $('l-auto').onclick = () => {
+    if (!state.series.some(s => s.label)) { say('All legend labels are already automatic.', 'ok'); return; }
+    if (!confirm('Clear every custom legend label and use the automatic names?')) return;
+    state.series.forEach(s => { s.label = ''; });
+    $('l-labels').dataset.sig = ''; render();
+    say('Legend labels reset to automatic.', 'ok');
+  };
+  $('btn-tpl-export').onclick = exportTemplate;
+  $('btn-tpl-import').onclick = () => $('template-input').click();
+  $('template-input').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => importTemplate(r.result);
+    r.readAsText(f);
+    e.target.value = '';
+  };
 
   $('s-dup').onclick = () => {
     const s = selSeries(); if (!s) return;
@@ -4811,48 +5158,71 @@ function boot() {
 
   setupOverlay();
   setupResizers();
+  setupPaperGrip();
   syncFigureInputs();
   renderPlotStatePicker();
   render();
 }
 
 /* ---------- resizable panels -------------------------------- */
-// Thin handles sit on the rail's right edge, the inspector's left edge and
-// the header's bottom edge. The side panels change width (their contents
-// reflow to fill it); the header scales its contents up or down.
+// Thin handles sit on the rail's right edge, the inspector's left edge, the
+// header's bottom edge and the status bar's top edge.
+// Side panels change width; bars scale their contents. Dragging any of them
+// nearly shut collapses it to a thin strip; drag the strip back out to
+// restore. Double-click a handle to reset it.
+let resizer = null;
 function setupResizers() {
   const app = $('app'), rail = document.querySelector('.rail'), insp = document.querySelector('.inspector');
   const hdr = document.querySelector('#app > header');
-  if (!app || !rail || !insp || !hdr) return;
+  const sb = document.querySelector('main > .statusbar');
+  if (!app || !rail || !insp || !hdr || !sb) return;
   const KEY = 'plotforge-layout';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { saved = {}; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} };
+  const WVAR = { rail: '--rail-w', insp: '--insp-w' };
+  const ZVAR = { hdr: '--hdr-zoom', sb: '--sb-zoom' };
+  const BAR = { hdr, sb };
   const applySaved = () => {
-    if (saved.rail) app.style.setProperty('--rail-w', saved.rail + 'px'); else app.style.removeProperty('--rail-w');
-    if (saved.insp) app.style.setProperty('--insp-w', saved.insp + 'px'); else app.style.removeProperty('--insp-w');
-    if (saved.hdr) app.style.setProperty('--hdr-zoom', saved.hdr); else app.style.removeProperty('--hdr-zoom');
+    const wide = window.innerWidth > 860;
+    Object.keys(WVAR).forEach(k => {
+      const v = +saved[k];
+      if (saved[k] !== undefined && Number.isFinite(v) && (v > 0 || wide)) app.style.setProperty(WVAR[k], v + 'px');
+      else app.style.removeProperty(WVAR[k]);
+      app.classList.toggle('c-' + k, wide && saved[k] === 0);
+    });
+    Object.keys(ZVAR).forEach(k => {
+      const v = +saved[k];
+      if (saved[k] !== undefined && v > 0) app.style.setProperty(ZVAR[k], v); else app.style.removeProperty(ZVAR[k]);
+      app.classList.toggle('c-' + k, wide && saved[k] === 0);
+    });
   };
   applySaved();
   const mk = (cls, title) => { const d = el('div', { className: 'pf-resize ' + cls, title }); document.body.appendChild(d); return d; };
-  const hRail = mk('v', 'Drag to resize the left panel (double-click to reset)');
-  const hInsp = mk('v', 'Drag to resize the right panel (double-click to reset)');
-  const hHdr = mk('h', 'Drag to make the top bar larger or smaller (double-click to reset)');
-  const all = [hRail, hInsp, hHdr];
+  const H = {
+    rail: mk('v', 'Drag to resize the left panel; drag it shut to collapse (double-click to reset)'),
+    insp: mk('v', 'Drag to resize the right panel; drag it shut to collapse (double-click to reset)'),
+    hdr: mk('h', 'Drag to make the top bar larger, smaller or collapse it (double-click to reset)'),
+    sb: mk('h', 'Drag to make the status bar larger, smaller or collapse it (double-click to reset)')
+  };
   const place = () => {
     const off = document.body.classList.contains('plot-only') || window.innerWidth <= 860;
-    all.forEach(h => { h.hidden = off; });
+    Object.values(H).forEach(h => { h.hidden = off; });
     if (off) return;
+    const vw = window.innerWidth;
     const r = rail.getBoundingClientRect(), i = insp.getBoundingClientRect(), h = hdr.getBoundingClientRect();
-    Object.assign(hRail.style, { left: (r.right - 3) + 'px', top: r.top + 'px', height: r.height + 'px' });
-    Object.assign(hInsp.style, { left: (i.left - 4) + 'px', top: i.top + 'px', height: i.height + 'px' });
-    Object.assign(hHdr.style, { left: h.left + 'px', top: (h.bottom - 3) + 'px', width: h.width + 'px' });
+    const s = sb.getBoundingClientRect();
+    Object.assign(H.rail.style, { left: Math.max(0, r.right - 3) + 'px', top: r.top + 'px', height: r.height + 'px' });
+    Object.assign(H.insp.style, { left: Math.min(vw - 7, i.left - 4) + 'px', top: i.top + 'px', height: i.height + 'px' });
+    Object.assign(H.hdr.style, { left: h.left + 'px', top: (h.bottom - 3) + 'px', width: h.width + 'px' });
+    Object.assign(H.sb.style, { left: s.left + 'px', top: (s.top - 4) + 'px', width: s.width + 'px' });
   };
   const minCentre = 320;
   const drag = (handle, kind) => {
+    const vertical = kind === 'rail' || kind === 'insp';
     handle.addEventListener('pointermove', e => {
       if (handle.classList.contains('drag')) return;
-      if (kind === 'hdr') handle.style.setProperty('--pf-x', (e.clientX - handle.getBoundingClientRect().left) + 'px');
+      if (!vertical) handle.style.setProperty('--pf-x', (e.clientX - handle.getBoundingClientRect().left) + 'px');
       else handle.style.setProperty('--pf-y', (e.clientY - handle.getBoundingClientRect().top) + 'px');
     });
     handle.addEventListener('pointerdown', e => {
@@ -4860,34 +5230,39 @@ function setupResizers() {
       e.preventDefault();
       handle.setPointerCapture(e.pointerId);
       handle.classList.add('drag');
-      document.body.classList.add('pf-resizing', kind === 'hdr' ? 'pf-row' : 'pf-col');
+      document.body.classList.add('pf-resizing', vertical ? 'pf-col' : 'pf-row');
       const sx = e.clientX, sy = e.clientY;
       const rw = rail.getBoundingClientRect().width, iw = insp.getBoundingClientRect().width;
-      const hh = hdr.getBoundingClientRect().height;
+      const hh = vertical ? 0 : BAR[kind].getBoundingClientRect().height;
       const move = ev => {
         const vw = window.innerWidth;
         if (kind === 'rail') {
-          const max = Math.max(180, vw - iw - minCentre);
-          saved.rail = Math.round(Math.min(max, Math.max(180, rw + ev.clientX - sx)));
-          app.style.setProperty('--rail-w', saved.rail + 'px');
+          const w = rw + ev.clientX - sx, max = Math.max(180, vw - iw - minCentre);
+          saved.rail = w < 90 ? 0 : Math.round(Math.min(max, Math.max(180, w)));
+          applySaved();
         } else if (kind === 'insp') {
-          const max = Math.max(200, vw - rw - minCentre);
-          saved.insp = Math.round(Math.min(max, Math.max(200, iw - (ev.clientX - sx))));
-          app.style.setProperty('--insp-w', saved.insp + 'px');
+          const w = iw - (ev.clientX - sx), max = Math.max(200, vw - rw - minCentre);
+          saved.insp = w < 100 ? 0 : Math.round(Math.min(max, Math.max(200, w)));
+          applySaved();
         } else {
-          // The bar may re-wrap as it grows, so search for the zoom whose
-          // height best matches the pointer instead of scaling linearly.
-          const target = hh + ev.clientY - sy;
-          let lo = 0.7, hi = 2.2;
-          for (let k = 0; k < 9; k++) {
-            const mid = (lo + hi) / 2;
-            app.style.setProperty('--hdr-zoom', mid);
-            if (hdr.getBoundingClientRect().height <= target) lo = mid; else hi = mid;
+          const bar = BAR[kind];
+          const target = hh + (kind === 'sb' ? sy - ev.clientY : ev.clientY - sy);
+          if (target < 18) { saved[kind] = 0; applySaved(); }
+          else {
+            // The bar may re-wrap as it grows, so search for the zoom whose
+            // height best matches the pointer instead of scaling linearly.
+            app.classList.remove('c-' + kind);
+            let lo = 0.6, hi = 2.2;
+            for (let k = 0; k < 9; k++) {
+              const mid = (lo + hi) / 2;
+              app.style.setProperty(ZVAR[kind], mid);
+              if (bar.getBoundingClientRect().height <= target) lo = mid; else hi = mid;
+            }
+            saved[kind] = Math.floor(lo * 100) / 100;
+            applySaved();
           }
-          saved.hdr = Math.floor(lo * 100) / 100;
-          app.style.setProperty('--hdr-zoom', saved.hdr);
         }
-        if (kind === 'hdr') handle.style.setProperty('--pf-x', (ev.clientX - hdr.getBoundingClientRect().left) + 'px');
+        if (!vertical) handle.style.setProperty('--pf-x', (ev.clientX - handle.getBoundingClientRect().left) + 'px');
         else handle.style.setProperty('--pf-y', (ev.clientY - rail.getBoundingClientRect().top) + 'px');
         place();
       };
@@ -4909,11 +5284,59 @@ function setupResizers() {
       applySaved(); persist(); place(); render();
     });
   };
-  drag(hRail, 'rail'); drag(hInsp, 'insp'); drag(hHdr, 'hdr');
-  window.addEventListener('resize', place);
-  if ('ResizeObserver' in window) { const ro = new ResizeObserver(place); [app, hdr, rail, insp].forEach(x => ro.observe(x)); }
+  Object.keys(H).forEach(k => drag(H[k], k));
+  window.addEventListener('resize', () => { applySaved(); place(); });
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(place); [app, hdr, rail, insp, sb].forEach(x => ro.observe(x)); }
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   requestAnimationFrame(place);
+  resizer = {
+    ensureOpen(kind) {
+      if (saved[kind] !== 0) return;
+      delete saved[kind];
+      applySaved(); persist(); place();
+    }
+  };
+}
+
+/* Drag the figure's bottom-right corner to change its width/height. */
+function setupPaperGrip() {
+  const g = $('paper-grip'), p = $('paper');
+  if (!g || !p) return;
+  g.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    g.setPointerCapture(e.pointerId);
+    const r = p.getBoundingClientRect();
+    const nw = +p.dataset.naturalWidth || r.width, nh = +p.dataset.naturalHeight || r.height;
+    const w0 = +state.fig.width || 900, h0 = +state.fig.height || 560;
+    const kx = (nw / Math.max(1, r.width)) * (w0 / nw), ky = (nh / Math.max(1, r.height)) * (h0 / nh);
+    const sx = e.clientX, sy = e.clientY;
+    document.body.classList.add('pf-resizing', 'pf-diag');
+    const move = ev => {
+      const w = Math.round(Math.min(4000, Math.max(200, w0 + (ev.clientX - sx) * kx)));
+      const h = Math.round(Math.min(4000, Math.max(150, h0 + (ev.clientY - sy) * ky)));
+      state.fig.width = w; state.fig.height = h;
+      $('f-w').value = w; $('f-h').value = h; $('f-preset').value = '';
+      render();
+    };
+    const up = ev => {
+      g.removeEventListener('pointermove', move);
+      g.removeEventListener('pointerup', up);
+      g.removeEventListener('pointercancel', up);
+      try { g.releasePointerCapture(ev.pointerId); } catch (_) {}
+      document.body.classList.remove('pf-resizing', 'pf-diag');
+      say('Figure size ' + state.fig.width + '×' + state.fig.height + 'px.', 'ok');
+    };
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerup', up);
+    g.addEventListener('pointercancel', up);
+  });
+  g.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    state.fig.width = 900; state.fig.height = 560;
+    $('f-w').value = 900; $('f-h').value = 560; $('f-preset').value = '900x560';
+    render();
+  });
 }
 
 function intake(fileList) {
@@ -4924,7 +5347,9 @@ function intake(fileList) {
     const r = new FileReader();
     r.onload = () => {
       const text = r.result;
-      if (/\.json$/i.test(file.name) && /"format"\s*:\s*"plotforge/.test(text.slice(0, 400))) {
+      if (/\.json$/i.test(file.name) && /"format"\s*:\s*"plotforge-template/.test(text.slice(0, 400))) {
+        importTemplate(text);
+      } else if (/\.json$/i.test(file.name) && /"format"\s*:\s*"plotforge/.test(text.slice(0, 400))) {
         loadSession(text);
       } else {
         const made = addFileSplit(file.name, text);
@@ -4974,7 +5399,11 @@ Figures as SVG (text stays text) or PNG up to 8×. The Python export rebuilds th
 <li><b>Copy PNG</b> in Export figure puts the figure on the clipboard at the chosen raster scale.</li>
 <li>Every downloaded file name carries the date (YYYY-MM-DD).</li>
 <li><b>Group by</b> under Series splits the chosen X/Y into one series per distinct value of another column.</li>
-<li>Drag the edges of the left panel, right panel or top bar to resize them; double-click an edge to reset.</li>
+<li>Drag the edges of the left panel, right panel, top bar or status bar to resize them; drag one nearly shut to collapse it, drag the thin strip back out to restore, double-click an edge to reset. Drag the figure's bottom-right corner to resize the figure.</li>
+<li><b>Double-click</b> a line (or bar, marker) to open its series; a fit curve opens the Fit tab. Double-clicking the title, an axis or the legend opens that section in the <b>Axes</b> tab, which now holds the title, X axis, Y axes, legend (including each series' legend label) and reference lines.</li>
+<li><b>Automatic legend names</b> keep only the part of the series names that differs (source, group, slice or column); if everything differs, the full series name is used. Typing a label overrides it.</li>
+<li><b>Slice by X ranges</b> (below Keep every Nth point) shows only x in e.g. <code>1:20, 20:30</code>; <b>Split into one series per range</b> makes a separate series for each range.</li>
+<li><b>Export / Import template</b> saves the setup without data: figure style, title and axis settings, legend, reference lines and each series' columns, styling and processing. On import you can rebuild those series from the loaded sources (matched by column name) or just restyle the current ones.</li>
 </ul>`;
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
