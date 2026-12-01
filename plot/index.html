@@ -108,6 +108,10 @@ button.warn{color:var(--danger)}
 #btn-add-all:hover{background:#eaf2f7;color:var(--accent-ink)}
 #btn-avg,#btn-del-all-series{min-width:0;padding:4px 5px;font-size:10.5px;line-height:1.2;white-space:normal}
 .series-actions{width:100%;min-width:0;align-items:stretch}
+/* buttons in the side panels follow the panel width: shrink and wrap instead of overflowing */
+.rail .row>button,.inspector .row>button,.rail .grid2>button,.inspector .grid2>button,.rail button.wide,.inspector button.wide{
+  min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.rail .row>input,.inspector .row>input,.rail .row>select,.inspector .row>select{min-width:0}
 button.wide{width:100%;justify-content:center}
 button:disabled{opacity:.45;cursor:not-allowed}
 .hint{font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.4}
@@ -627,6 +631,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
         <label class="chk"><input id="f-autotitle" type="checkbox" checked="">automatic from filenames</label>
       </div>
       <div class="hint">Typing a title switches to manual mode.</div>
+      <div class="hint">Math in labels: <span class="mono">\sigma \epsilon \Delta \AA \times \pm \deg</span>, powers <span class="mono">x^2 10^{-3}</span>, subscripts <span class="mono">\sigma_{xx}</span>, <span class="mono">\frac{a}{b}</span>. More under Help.</div>
     </div></div>
     <div class="sec" id="ax-sec-x"><h3>X axis</h3><div class="body">
       <div class="row" style="margin-bottom:6px"><div style="flex:1"><label class="f">X axis label</label><input id="f-xlabel" type="text"></div></div>
@@ -676,6 +681,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
       <label class="f">Legend labels per series (blank = automatic, shown in grey)</label>
       <div id="l-labels"></div>
       <button id="l-auto" class="wide" style="margin-top:6px">Reset all labels to automatic</button>
+      <div class="hint">Math in legend labels: <span class="mono">\sigma \epsilon \Delta \AA \times \pm \deg</span>, powers <span class="mono">x^2 10^{-3}</span>, subscripts <span class="mono">\sigma_{xx}</span>, <span class="mono">\frac{a}{b}</span>. More under Help.</div>
     </div></div>
     <div class="sec" id="ax-sec-refs"><h3>Reference lines &amp; notes</h3><div class="body">
       <div class="grid3">
@@ -1944,6 +1950,132 @@ function esc(s) {
 }
 function num(v) { return Math.round(v * 100) / 100; }
 
+/* ---------- rich text: LaTeX-style symbols, super/subscripts -------
+   \sigma \epsilon \Delta \AA \times \pm \deg ...   Greek letters and symbols
+   x^2  10^-3  10^{-3}                              superscript
+   \sigma_{xx}  E_{a}                               subscript (braces needed,
+                                                    so column names like a_b stay as typed)
+   $\sigma_x^2$                                     inside $...$ single-character ^ and _ work
+   \frac{a}{b}  \sqrt{x}  \bar{x}  \hat{x}  \vec{v}  \dot{x}
+   \mathbf{F}  \mathit{x}  \mathrm{K}  \text{...}
+   \\ \_ \^ \{ \} \$                                 literal characters
+*/
+const RICH_SYM = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', eps: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+  theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο', pi: 'π',
+  rho: 'ρ', sigma: 'σ', varsigma: 'ς', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'ϕ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  times: '×', cdot: '·', pm: '±', mp: '∓', div: '÷', deg: '°', degree: '°', circ: '°', AA: 'Å', angstrom: 'Å',
+  inf: '∞', infty: '∞', partial: '∂', nabla: '∇', leq: '≤', le: '≤', geq: '≥', ge: '≥', approx: '≈', neq: '≠', ne: '≠',
+  sim: '∼', simeq: '≃', equiv: '≡', propto: '∝', to: '→', rightarrow: '→', leftarrow: '←', leftrightarrow: '↔',
+  Rightarrow: '⇒', uparrow: '↑', downarrow: '↓', langle: '⟨', rangle: '⟩', sum: '∑', prod: '∏', int: '∫', oint: '∮',
+  hbar: 'ħ', ell: 'ℓ', prime: '′', perp: '⊥', parallel: '∥', cdots: '⋯', ldots: '…', dots: '…', permil: '‰',
+  micro: 'µ', percent: '%', minus: '−', ast: '∗', star: '⋆', bullet: '•', cap: '∩', cup: '∪', in: '∈', forall: '∀',
+  exists: '∃', emptyset: '∅', quad: ' ', qquad: '  ', ',': ' ', ';': ' ', ' ': ' '
+};
+const RICH_ACCENT = { hat: '̂', tilde: '̃', dot: '̇', ddot: '̈', vec: '⃗', check: '̌', acute: '́', grave: '̀' };
+function parseRich(src) {
+  const s = String(src === undefined || src === null ? '' : src);
+  const runs = [];
+  let i = 0;
+  const same = (a, b) => a.sh === b.sh && a.sc === b.sc && a.b === b.b && a.it === b.it && a.ov === b.ov;
+  const emit = (text, st) => {
+    if (!text) return;
+    const last = runs[runs.length - 1];
+    if (last && same(last, st)) last.text += text;
+    else runs.push({ text, sh: st.sh, sc: st.sc, b: st.b, it: st.it, ov: st.ov });
+  };
+  const script = (st, up) => Object.assign({}, st, { sh: st.sh + (up ? -0.42 : 0.24) * st.sc, sc: st.sc * 0.72 });
+  function group(st) { // s[i] === '{'
+    i++;
+    while (i < s.length && s[i] !== '}') step(st);
+    if (s[i] === '}') i++;
+  }
+  function arg(st) { // one argument: {group}, \command or a single character
+    while (s[i] === ' ') i++;
+    if (s[i] === '{') group(st);
+    else if (s[i] === '\\') command(st);
+    else if (i < s.length) { emit(s[i], st); i++; }
+  }
+  function command(st) { // s[i] === '\\'
+    const m = /^\\([A-Za-z]+)/.exec(s.slice(i, i + 40));
+    if (!m) { // escaped character or \, \; \space
+      const ch = s[i + 1];
+      if (ch === undefined) { emit('\\', st); i++; return; }
+      emit(RICH_SYM[ch] !== undefined && ',; '.includes(ch) ? RICH_SYM[ch] : ch, st); i += 2; return;
+    }
+    const name = m[1];
+    i += m[0].length;
+    if (RICH_SYM[name] !== undefined) { emit(RICH_SYM[name], st); return; }
+    if (name === 'frac') { arg(st); emit('/', st); arg(st); return; }
+    if (name === 'sqrt') { emit('√', st); arg(Object.assign({}, st, { ov: true })); return; }
+    if (name === 'bar' || name === 'overline') { arg(Object.assign({}, st, { ov: true })); return; }
+    if (RICH_ACCENT[name]) {
+      arg(st);
+      const last = runs[runs.length - 1];
+      if (last) last.text += RICH_ACCENT[name];
+      return;
+    }
+    if (name === 'mathbf' || name === 'textbf' || name === 'bf' || name === 'boldsymbol') { arg(Object.assign({}, st, { b: true })); return; }
+    if (name === 'mathit' || name === 'textit' || name === 'it' || name === 'emph') { arg(Object.assign({}, st, { it: true })); return; }
+    if (name === 'mathrm' || name === 'text' || name === 'rm' || name === 'textrm' || name === 'mathsf' || name === 'operatorname') { arg(Object.assign({}, st, { it: false })); return; }
+    if (name === 'left' || name === 'right' || name === 'displaystyle') return; // \left( ... \right) -> plain brackets
+    emit('\\' + name, st); // unknown: show as typed
+  }
+  function step(st) {
+    const c = s[i];
+    if (c === '\\') { command(st); return; }
+    if (c === '$') { st.math = !st.math; i++; return; }
+    if (c === '{') { group(Object.assign({}, st)); return; }
+    if (c === '^' || c === '_') {
+      const up = c === '^', nst = script(st, up);
+      if (s[i + 1] === '{') { i++; group(nst); return; }
+      if (st.math && i + 1 < s.length) { i++; arg(nst); return; }
+      if (up) { // outside $...$: x^2, 10^-3, m^-1, x^n
+        const m = /^[-+−]?\d+(?:\.\d+)?|^[-+−]?[A-Za-z]/.exec(s.slice(i + 1));
+        if (m) { emit(m[0].replace('-', '−'), nst); i += 1 + m[0].length; return; }
+      }
+      emit(c, st); i++; return;
+    }
+    emit(c, st); i++;
+  }
+  const st = { sh: 0, sc: 1, b: false, it: false, ov: false, math: false };
+  while (i < s.length) step(st);
+  return runs;
+}
+// SVG markup for the inside of a <text> element (font size fs).
+function richSVG(src, fs) {
+  const runs = parseRich(src);
+  if (!runs.length) return '';
+  if (runs.length === 1 && !runs[0].sh && runs[0].sc === 1 && !runs[0].b && !runs[0].it && !runs[0].ov) return esc(runs[0].text);
+  let cur = 0;
+  return runs.map(r => {
+    const a = [];
+    const dy = (r.sh - cur) * fs; cur = r.sh;
+    if (Math.abs(dy) > 1e-6) a.push(`dy="${num(dy)}"`);
+    if (r.sc !== 1) a.push(`font-size="${num(fs * r.sc)}"`);
+    if (r.b) a.push('font-weight="700"');
+    if (r.it) a.push('font-style="italic"');
+    if (r.ov) a.push('text-decoration="overline"');
+    return `<tspan ${a.join(' ')}>${esc(r.sh ? r.text.replace(/-/g, '−') : r.text)}</tspan>`;
+  }).join('');
+}
+// Approximate width in characters (scripts count smaller) for layout.
+function richLen(src) {
+  return parseRich(src).reduce((w, r) => w + r.text.replace(/[̀-ͯ⃐-⃿]/g, '').length * r.sc, 0);
+}
+function richHasScripts(src) { return parseRich(src).some(r => r.sh !== 0); }
+// Plain Unicode / matplotlib mathtext version (for the Python export).
+function richMathtext(src) {
+  const mt = t => t.replace(/[\\{}_^%#&$~]/g, ch => '\\' + ch).replace(/ /g, '\\ ');
+  return parseRich(src).map(r => {
+    let t = r.text;
+    if (r.sh === 0) return t.replace(/\$/g, '\\$');
+    t = r.b ? '\\mathbf{' + mt(t) + '}' : '\\mathrm{' + mt(t) + '}';
+    return '$' + (r.sh < 0 ? '^{' : '_{') + t + '}$';
+  }).join('');
+}
+
 /* ---------- scales ------------------------------------------ */
 
 function makeScale(lo, hi, p0, p1, log) {
@@ -2084,7 +2216,11 @@ function buildFigure(spec) {
   const mL = 14 + (leftAxes.length ? leftAxes.reduce((s, a) => s + tickWidth(a), 0) : 30);
   const mR = 14 + (rightAxes.length ? rightAxes.reduce((s, a) => s + tickWidth(a), 0) : 8) + outsideLegendW;
   const mT = 12 + (S.title ? fsTi * 1.9 : 4);
-  const mB = 14 + fs * 1.5 + (S.xLabel ? fsAx * 1.8 : 0);
+  const tickDirIn = (S.tickDir || 'in') === 'in';
+  // bottom margin = x tick labels + (x label placed as close to them as the y label is to its ticks)
+  const xTickDrop = fs + (tickDirIn ? 5 : 5 + (S.tickLen || 4.5));
+  const xLabelGap = fs * 0.22 + 11.7 + fsAx * 0.72;
+  const mB = xTickDrop + fs * 0.3 + (S.xLabel ? xLabelGap + fsAx * 0.3 + (richHasScripts(S.xLabel) ? fsAx * 0.25 : 0) : 0) + 8;
   const W = S.width, H = S.height;
   const L = mL, R = W - mR, T = mT, B = H - mB;
   const pw = Math.max(40, R - L), ph = Math.max(40, B - T);
@@ -2143,7 +2279,7 @@ function buildFigure(spec) {
     const py = sc.to(h.value);
     if (py < T || py > B) return;
     out.push(`<line x1="${num(L)}" y1="${num(py)}" x2="${num(R)}" y2="${num(py)}" stroke="${h.color || '#444'}" stroke-width="${(h.lineWidth || 1) * (S.boldLines ? 1.75 : 1)}" stroke-dasharray="${DASHES[h.dash || 'dashed']}"/>`);
-    if (h.label) out.push(`<text x="${num(R - 8)}" y="${num(Math.max(T + fs, py - 5))}" font-size="${num(fs * 0.92)}" text-anchor="end" fill="${h.color || '#444'}">${esc(h.label)}</text>`);
+    if (h.label) out.push(`<text x="${num(R - 8)}" y="${num(Math.max(T + fs, py - 5))}" font-size="${num(fs * 0.92)}" text-anchor="end" fill="${h.color || '#444'}">${richSVG(h.label, fs * 0.92)}</text>`);
   });
   (S.vlines || []).forEach(v => {
     const px = xs.to(v.value);
@@ -2151,7 +2287,7 @@ function buildFigure(spec) {
     out.push(`<line x1="${num(px)}" y1="${num(T)}" x2="${num(px)}" y2="${num(B)}" stroke="${v.color || '#444'}" stroke-width="${(v.lineWidth || 1) * (S.boldLines ? 1.75 : 1)}" stroke-dasharray="${DASHES[v.dash || 'dashed']}"/>`);
     if (v.label) {
       const right = px > (L + R) / 2;
-      out.push(`<text x="${num(px + (right ? -5 : 5))}" y="${num(T + fs * 1.15)}" font-size="${num(fs * 0.92)}" text-anchor="${right ? 'end' : 'start'}" fill="${v.color || '#444'}">${esc(v.label)}</text>`);
+      out.push(`<text x="${num(px + (right ? -5 : 5))}" y="${num(T + fs * 1.15)}" font-size="${num(fs * 0.92)}" text-anchor="${right ? 'end' : 'start'}" fill="${v.color || '#444'}">${richSVG(v.label, fs * 0.92)}</text>`);
     }
   });
 
@@ -2245,9 +2381,9 @@ function buildFigure(spec) {
     const tx = px + (a.dx === undefined ? 8 : a.dx), tyy = py + (a.dy === undefined ? -8 : a.dy);
     if (a.arrow !== false) out.push(`<path d="M${num(tx)},${num(tyy)}L${num(px)},${num(py)}" stroke="${a.color || '#111'}" stroke-width="0.9"/><circle cx="${num(px)}" cy="${num(py)}" r="2" fill="${a.color || '#111'}"/>`);
     const lines = String(a.text).split('\n');
-    const wpx = lines.reduce((m, l) => Math.max(m, l.length), 1) * fs * 0.55 + 8;
+    const wpx = lines.reduce((m, l) => Math.max(m, richLen(l)), 1) * fs * 0.55 + 8;
     if (a.box !== false) out.push(`<rect x="${num(tx - 4)}" y="${num(tyy - fs)}" width="${num(wpx)}" height="${num(lines.length * fs * 1.25 + 4)}" fill="#ffffff" fill-opacity="0.82" stroke="${a.color || '#111'}" stroke-width="0.5"/>`);
-    lines.forEach((l, i) => out.push(`<text x="${num(tx)}" y="${num(tyy + i * fs * 1.25)}" font-size="${num(fs)}" fill="${a.color || '#111'}">${esc(l)}</text>`));
+    lines.forEach((l, i) => out.push(`<text x="${num(tx)}" y="${num(tyy + i * fs * 1.25)}" font-size="${num(fs)}" fill="${a.color || '#111'}">${richSVG(l, fs)}</text>`));
   });
 
   /* axes: spines, ticks, labels */
@@ -2278,7 +2414,7 @@ function buildFigure(spec) {
     if (px < L - 0.5 || px > R + 0.5) return;
     out.push(`<text x="${num(px)}" y="${num(B + fs + (inward ? 5 : 5 + tickLen))}" font-size="${num(fs)}" font-weight="${S.boldTicks ? 700 : 400}" text-anchor="middle" fill="${spine}">${esc(xLabelOf(v))}</text>`);
   });
-  if (S.xLabel) out.push(`<text x="${num((L + R) / 2)}" y="${num(H - 6)}" font-size="${num(fsAx)}" font-weight="${S.boldAxes ? 700 : 400}" text-anchor="middle" fill="${spine}">${esc(S.xLabel)}</text>`);
+  if (S.xLabel) out.push(`<text x="${num((L + R) / 2)}" y="${num(B + xTickDrop + xLabelGap)}" font-size="${num(fsAx)}" font-weight="${S.boldAxes ? 700 : 400}" text-anchor="middle" fill="${spine}">${richSVG(S.xLabel, fsAx)}</text>`);
 
   // y axes
   let offL = 0, offR = 0;
@@ -2316,7 +2452,7 @@ function buildFigure(spec) {
     });
     if (a.label) {
       const lx = xpos - dir * (maxw + 12 + fsAx * 0.4);
-      out.push(`<text x="${num(lx)}" y="${num((T + B) / 2)}" font-size="${num(fsAx)}" font-weight="${S.boldAxes ? 700 : 400}" text-anchor="middle" fill="${acol}" transform="rotate(${side === 'left' ? -90 : 90} ${num(lx)} ${num((T + B) / 2)})">${esc(a.label)}</text>`);
+      out.push(`<text x="${num(lx)}" y="${num((T + B) / 2)}" font-size="${num(fsAx)}" font-weight="${S.boldAxes ? 700 : 400}" text-anchor="middle" fill="${acol}" transform="rotate(${side === 'left' ? -90 : 90} ${num(lx)} ${num((T + B) / 2)})">${richSVG(a.label, fsAx)}</text>`);
     }
     const consumed = maxw + 14 + (a.label ? fsAx * 1.6 : 0);
     if (side === 'left') offL += consumed; else offR += consumed;
@@ -2329,7 +2465,7 @@ function buildFigure(spec) {
   }
 
   /* title */
-  if (S.title) out.push(`<text x="${num((L + R) / 2)}" y="${num(mT - fsTi * 0.65)}" font-size="${num(fsTi)}" text-anchor="middle" fill="${spine}" font-weight="${S.boldTitle ? 700 : 500}">${esc(S.title)}</text>`);
+  if (S.title) out.push(`<text x="${num((L + R) / 2)}" y="${num(mT - fsTi * 0.65)}" font-size="${num(fsTi)}" text-anchor="middle" fill="${spine}" font-weight="${S.boldTitle ? 700 : 500}">${richSVG(S.title, fsTi)}</text>`);
 
   /* legend */
   const lg = S.legend || {};
@@ -2432,7 +2568,7 @@ function legendSVG(entries, box, fs, lg, spine, bg) {
         g.push(`<g fill="${e.hollow ? 'none' : e.color}" stroke="${e.color}">${markerPath(e.marker && e.marker !== 'none' ? e.marker : 'circle', ex + sampleW / 2, ey - fs * 0.15, fs * 0.62)}</g>`);
       }
     }
-    g.push(`<text x="${num(ex + sampleW + gap)}" y="${num(ey)}" font-size="${num(fs * 0.95)}" fill="${spine}">${esc(e.label)}</text>`);
+    g.push(`<text x="${num(ex + sampleW + gap)}" y="${num(ey)}" font-size="${num(fs * 0.95)}" fill="${spine}">${richSVG(e.label, fs * 0.95)}</text>`);
   });
   g.push('</g>');
   return g.join('');
@@ -2451,7 +2587,7 @@ function legendMetrics(entries, fs, lg) {
   const cols = Math.max(1, lg.cols || 1);
   const rows = Math.ceil(entries.length / cols);
   const sampleW = 26, gap = 6, rowH = fs * 1.55;
-  const colW = entries.reduce((m, e) => Math.max(m, String(e.label || '').length), 1) * fs * 0.55 + sampleW + gap + 12;
+  const colW = entries.reduce((m, e) => Math.max(m, richLen(e.label || '')), 1) * fs * 0.55 + sampleW + gap + 12;
   return { cols, rows, sampleW, gap, rowH, colW, w: colW * cols + 8, h: rows * rowH + 10 };
 }
 
@@ -2468,7 +2604,7 @@ function buildGrid(spec) {
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${fam}" style="font-family:${fam}">`,
     `<style>text{font-family:${fam}!important}</style>`,
     `<rect width="${W}" height="${H}" fill="${spec.bg || '#ffffff'}"/>`];
-  if (spec.title) parts.push(`<text x="${W / 2}" y="22" font-size="15" text-anchor="middle" font-weight="${spec.boldTitle ? 700 : 500}">${esc(spec.title)}</text>`);
+  if (spec.title) parts.push(`<text x="${W / 2}" y="22" font-size="15" text-anchor="middle" font-weight="${spec.boldTitle ? 700 : 500}">${richSVG(spec.title, 15)}</text>`);
   const panelMeta = [];
   panels.forEach((p, i) => {
     const cx = (i % cols) * pw, cy = titleH + Math.floor(i / cols) * ph;
@@ -2485,7 +2621,7 @@ function buildGrid(spec) {
   return { svg: parts.join('\n'), cols, rows, width: W, height: H, panelMeta };
 }
 
-const API = { buildFigure, buildGrid, makeScale, envelope, PALETTES, MARKERS, DASHES, FONTS, markerPath, esc };
+const API = { buildFigure, buildGrid, makeScale, envelope, PALETTES, MARKERS, DASHES, FONTS, markerPath, esc, parseRich, richSVG, richLen, richMathtext };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.PFPlot = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -4298,7 +4434,8 @@ function pythonScript() {
   const lineScale = F.boldLines ? 1.75 : 1;
   const legendAnchor = state.legend.pos === 'outside' ? ', bbox_to_anchor=(1.02, 0.5), borderaxespad=0' : '';
   const dataPrefix = safe($('e-name').value || 'plotforge') + '_' + dateStamp();
-  const q = s => "'" + String(s).replace(/'/g, "\\'") + "'";
+  const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  const qt = s => q(P.richMathtext(s));
   const L = [];
   L.push('"""Regenerates the PlotForge figure with matplotlib.');
   L.push('Export the data as "plotted x/y pairs" and keep the files beside this script."""');
@@ -4340,12 +4477,12 @@ function pythonScript() {
     const dl = delimOf();
     L.push('d' + i + ' = np.genfromtxt(' + q(file) + ', delimiter=' + (dl === ' ' || dl === '  ' ? 'None' : q(dl)) + ', names=True)');
     const type = s.type || F.plotType;
-    const opts = 'color=' + q(s.color) + ', label=' + q(seriesLabel(s)) + ', alpha=' + s.alpha;
+    const opts = 'color=' + q(s.color) + ', label=' + qt(seriesLabel(s)) + ', alpha=' + s.alpha;
     if (type === 'bar') L.push(axv + '.bar(d' + i + '["x"], d' + i + '["y"], ' + opts + ', edgecolor="black", linewidth=' + (0.7 * lineScale).toFixed(3) + ')');
     else if (type === 'scatter') L.push(axv + '.plot(d' + i + '["x"], d' + i + '["y"], ' + q(pyMarker(s.marker)) + ', ms=' + s.ms + ', ' + opts + ', ls="none")');
     else if (type === 'step') L.push(axv + '.step(d' + i + '["x"], d' + i + '["y"], where="post", lw=' + (s.lw * lineScale).toFixed(3) + ', ' + opts + ')');
     else if (type === 'area') L.push(axv + '.fill_between(d' + i + '["x"], d' + i + '["y"], ' + opts + ')');
-    else if (type === 'stem') L.push(axv + '.stem(d' + i + '["x"], d' + i + '["y"], linefmt=' + q('-') + ', basefmt=" ", label=' + q(seriesLabel(s)) + ')');
+    else if (type === 'stem') L.push(axv + '.stem(d' + i + '["x"], d' + i + '["y"], linefmt=' + q('-') + ', basefmt=" ", label=' + qt(seriesLabel(s)) + ')');
     else L.push(axv + '.plot(d' + i + '["x"], d' + i + '["y"], lw=' + (s.lw * lineScale).toFixed(3) + ', ls=' + q(pyDash(s.dash)) +
       (type === 'both' ? ', marker=' + q(pyMarker(s.marker)) + ', ms=' + s.ms : '') + ', ' + opts + ')');
     if (s.errbars) L.push(axv + '.errorbar(d' + i + '["x"], d' + i + '["y"], yerr=d' + i + '["err"], fmt="none", ecolor=' + q(s.color) + ', elinewidth=' + (0.9 * lineScale).toFixed(3) + ', capsize=2)');
@@ -4357,12 +4494,12 @@ function pythonScript() {
       const own = spec.axes.find(a => a.id === s.axis) || spec.axes[0];
       const srcFile = fileById(s.fileId);
       const panelTitle = F.showTitle === false ? '' : (F.autoTitle === false ? F.title : (srcFile ? srcFile.name : ''));
-      if (panelTitle) L.push(axv + '.set_title(' + q(panelTitle) + ', fontweight=' + q(F.boldTitle ? 'bold' : 'normal') + ')');
-      L.push(axv + '.set_ylabel(' + q(colName(s.fileId, s.yi)) + ')');
+      if (panelTitle) L.push(axv + '.set_title(' + qt(panelTitle) + ', fontweight=' + q(F.boldTitle ? 'bold' : 'normal') + ')');
+      L.push(axv + '.set_ylabel(' + qt(colName(s.fileId, s.yi)) + ')');
       L.push(axv + '.tick_params(axis="y", colors=' + q(s.color) + ')');
       L.push(axv + '.yaxis.label.set_color(' + q(s.color) + ')');
       L.push(axv + '.spines["left"].set_color(' + q(s.color) + ')');
-      L.push(axv + '.set_xlabel(' + q(colName(s.fileId, s.xi)) + ')');
+      L.push(axv + '.set_xlabel(' + qt(colName(s.fileId, s.xi)) + ')');
       if (F.xLog) L.push(axv + '.set_xscale("log")');
       if (spec.xMin !== '' || spec.xMax !== '') L.push(axv + '.set_xlim(' + (spec.xMin === '' ? 'None' : spec.xMin) + ', ' + (spec.xMax === '' ? 'None' : spec.xMax) + ')');
       if (own && own.log) L.push(axv + '.set_yscale("log")');
@@ -4370,9 +4507,9 @@ function pythonScript() {
       if (F.grid !== 'none') L.push(axv + '.grid(True, ls=' + q(F.grid === 'major' ? '--' : '-') + ', lw=0.5, alpha=0.6)');
       if (F.frame === 'lr') { L.push(axv + '.spines["top"].set_visible(False)'); L.push(axv + '.spines["right"].set_visible(False)'); }
       if (F.frame === 'none') L.push('[sp.set_visible(False) for sp in ' + axv + '.spines.values()]');
-      state.refs.forEach(r => L.push(axv + '.ax' + (r.kind === 'h' ? 'h' : 'v') + 'line(' + r.value + ', color="0.3", ls="--", lw=' + lineScale.toFixed(3) + (r.label ? ', label=' + q(r.label) : '') + ')'));
+      state.refs.forEach(r => L.push(axv + '.ax' + (r.kind === 'h' ? 'h' : 'v') + 'line(' + r.value + ', color="0.3", ls="--", lw=' + lineScale.toFixed(3) + (r.label ? ', label=' + qt(r.label) : '') + ')'));
       state.annos.forEach(a => {
-        L.push(axv + '.annotate(' + q(String(a.text).replace(/\n/g, '\\n')) + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
+        L.push(axv + '.annotate(' + qt(String(a.text)).replace(/\n/g, '\\n') + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
           (a.dx || 10) + ', ' + (-(a.dy || -14)) + '), textcoords="offset points",');
         L.push('            bbox=dict(fc="white", ec="black", lw=0.5, alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
       });
@@ -4385,14 +4522,14 @@ function pythonScript() {
     L.push('for unused_ax in panel_axes[' + vis.length + ':]:');
     L.push('    unused_ax.set_visible(False)');
   } else {
-    if (spec.title) L.push('ax.set_title(' + q(spec.title) + ', fontweight=' + q(F.boldTitle ? 'bold' : 'normal') + ')');
-    if (F.xLabel) L.push('ax.set_xlabel(' + q(F.xLabel) + ')');
+    if (spec.title) L.push('ax.set_title(' + qt(spec.title) + ', fontweight=' + q(F.boldTitle ? 'bold' : 'normal') + ')');
+    if (F.xLabel) L.push('ax.set_xlabel(' + qt(F.xLabel) + ')');
     spec.axes.forEach(a => {
       const v = a.id === 'y' ? 'ax' : extra[a.id];
       if (!v) return;
       const linked = vis.find(s => s.axis === a.id);
       const acol = a.color || (linked && linked.color);
-      if (a.label) L.push(v + '.set_ylabel(' + q(a.label) + ')');
+      if (a.label) L.push(v + '.set_ylabel(' + qt(a.label) + ')');
       if (acol) {
         L.push(v + '.tick_params(axis="y", colors=' + q(acol) + ')');
         L.push(v + '.yaxis.label.set_color(' + q(acol) + ')');
@@ -4406,9 +4543,9 @@ function pythonScript() {
     if (F.grid !== 'none') L.push('ax.grid(True, ls=' + q(F.grid === 'major' ? '--' : '-') + ', lw=0.5, alpha=0.6)');
     if (F.frame === 'lr') { L.push('ax.spines["top"].set_visible(False)'); L.push('ax.spines["right"].set_visible(False)'); }
     if (F.frame === 'none') L.push('[sp.set_visible(False) for sp in ax.spines.values()]');
-    state.refs.forEach(r => L.push('ax.ax' + (r.kind === 'h' ? 'h' : 'v') + 'line(' + r.value + ', color="0.3", ls="--", lw=' + lineScale.toFixed(3) + (r.label ? ', label=' + q(r.label) : '') + ')'));
+    state.refs.forEach(r => L.push('ax.ax' + (r.kind === 'h' ? 'h' : 'v') + 'line(' + r.value + ', color="0.3", ls="--", lw=' + lineScale.toFixed(3) + (r.label ? ', label=' + qt(r.label) : '') + ')'));
     state.annos.forEach(a => {
-      L.push('ax.annotate(' + q(String(a.text).replace(/\n/g, '\\n')) + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
+      L.push('ax.annotate(' + qt(String(a.text)).replace(/\n/g, '\\n') + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
         (a.dx || 10) + ', ' + (-(a.dy || -14)) + '), textcoords="offset points",');
       L.push('            bbox=dict(fc="white", ec="black", lw=0.5, alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
     });
@@ -4460,7 +4597,7 @@ function pyFitLine(s, axv, i) {
   else return '# (fit curve exported in the data files)';
   return xf + ' = np.linspace(' + lo + ', ' + hi + ', 300)\n' +
     axv + '.plot(' + xf + ', ' + expr + ', "k--", lw=' + (state.fig.boldLines ? 2.8 : 1.6) + ', label=' +
-    (s.fit.showLabel ? "'" + (seriesLabel(s) + ': ' + r.equation).replace(/'/g, "\\'") + "'" : "'fit'") + ')';
+    (s.fit.showLabel ? "'" + P.richMathtext(seriesLabel(s) + ': ' + r.equation).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'" : "'fit'") + ')';
 }
 function pyMarker(m) { return ({ circle: 'o', square: 's', triangle: '^', diamond: 'D', cross: 'x', plus: '+', star: '*' })[m] || 'o'; }
 function pyDash(d) { return ({ solid: '-', dashed: '--', dotted: ':', dashdot: '-.', longdash: (0, [8, 3]) && '--' })[d] || '-'; }
@@ -5455,6 +5592,14 @@ const HELP = `
 <li>Drag to zoom, shift-drag to pan, scroll to zoom x, double-click to leave a note. Right-click for a menu: save as PNG / SVG / PDF, copy as PNG, reset view.</li>
 <li>Data files can be dropped anywhere on the plot area as well as on the drop box.</li>
 <li>Hovering shows the nearest data point with its error value.</li>
+</ul>
+<h4 style="margin:10px 0 4px">Symbols and math in titles, axis labels, legend, reference lines and notes</h4>
+<ul style="margin:0 0 8px 18px;padding:0">
+<li>Greek: <code>\\alpha \\beta \\gamma \\delta \\epsilon</code> (or <code>\\eps</code>) <code>\\eta \\theta \\lambda \\mu \\nu \\rho \\sigma \\tau \\phi \\chi \\psi \\omega</code>, capitals <code>\\Delta \\Sigma \\Omega</code>…</li>
+<li>Symbols: <code>\\AA</code> Å, <code>\\deg</code> °, <code>\\times</code> ×, <code>\\cdot</code> ·, <code>\\pm</code> ±, <code>\\leq \\geq \\approx \\neq \\propto \\infty \\partial \\nabla \\to \\langle \\rangle \\hbar \\int \\sum</code>.</li>
+<li>Powers: <code>x^2</code>, <code>10^-3</code>, <code>s^{-1}</code>, <code>e^{-E_{a}/kT}</code>. Subscripts need braces: <code>\\sigma_{xx}</code>, <code>E_{a}</code> (so column names like <code>temperature_K</code> stay as typed). Inside <code>$…$</code> single characters work too: <code>$\\sigma_x^2$</code>.</li>
+<li><code>\\frac{a}{b}</code> → a/b, <code>\\sqrt{x}</code>, <code>\\bar{x}</code>, <code>\\hat{x}</code>, <code>\\vec{F}</code>, <code>\\dot{x}</code>, <code>\\mathbf{F}</code>, <code>\\mathit{x}</code>, <code>\\text{…}</code>. A plain <code>/</code>, <code>*</code>, <code>+</code>, <code>-</code> is written as typed.</li>
+<li>Example: <code>Stress \\sigma_{zz} (GPa)</code>, <code>D (m^2 s^{-1})</code>, <code>\\Delta E / k_{B}T</code>, <code>Strain \\epsilon (%)</code>. Type <code>\\\\</code>, <code>\\_</code>, <code>\\^</code>, <code>\\{</code> for the literal characters. The Python export converts these to matplotlib mathtext.</li>
 </ul>
 <h4 style="margin:10px 0 4px">Fits</h4>
 <p style="margin:0 0 8px">Polynomials use normal equations on a centred and scaled Vandermonde matrix, so a quintic stays numerically stable.
