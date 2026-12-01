@@ -60,6 +60,14 @@ body.pf-resizing.pf-diag{cursor:nwse-resize}
   background:linear-gradient(135deg,transparent 45%,#9aa3ab 45%,#9aa3ab 55%,transparent 55%,transparent 68%,#9aa3ab 68%,#9aa3ab 78%,transparent 78%)}
 @keyframes pfflash{0%{box-shadow:inset 0 0 0 2px var(--accent);background:#e3f0f8}100%{box-shadow:inset 0 0 0 0 transparent}}
 .pf-flash{animation:pfflash 1.3s ease-out}
+.swatch.pick{cursor:pointer;width:13px;height:13px}
+.x.ord{font-size:9px;padding:0 1px;line-height:1}
+.x.ord:disabled{opacity:.25;cursor:default}
+#color-pop{position:fixed;z-index:85;width:230px;background:var(--panel);border:1px solid var(--rule);border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:8px}
+#color-pop[hidden]{display:none}
+#color-pop .cp-name{font-size:11px;color:var(--muted);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#color-pop .cp-pal{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+#color-pop .cp-pal span{width:16px;height:16px;border:1px solid rgba(0,0,0,.3);cursor:pointer}
 #ctx-menu{position:fixed;z-index:80;min-width:150px;background:#fff;border:1px solid var(--rule);border-radius:3px;box-shadow:0 4px 14px rgba(0,0,0,.22);padding:3px 0}
 #ctx-menu[hidden]{display:none}
 #ctx-menu button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:5px 12px}
@@ -467,7 +475,7 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
           </select></div>
         </div>
         <div class="grid3" style="margin-top:6px">
-          <div><label class="f">Colour</label><input id="s-color" type="color"></div>
+          <div><label class="f">Colour</label><div class="row" style="gap:3px"><input id="s-color" type="color" style="flex:0 0 34px"><input id="s-hex" type="text" class="mono" maxlength="9" placeholder="#hex" style="min-width:0;font-size:11px"></div></div>
           <div><label class="f">Line width</label><input id="s-lw" type="number" step="0.25" min="0"></div>
           <div><label class="f">Marker size</label><input id="s-ms" type="number" step="0.5" min="0"></div>
         </div>
@@ -611,8 +619,16 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
         </select></div>
         <div><label class="f">Ticks point</label><select id="f-tickdir"><option value="in">inward</option><option value="out">outward</option></select></div>
       </div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">Line width (all series)</label><input id="f-lw-all" type="number" step="0.25" min="0" value="1.5"></div>
+        <div><label class="f">Marker size (all series)</label><input id="f-ms-all" type="number" step="0.5" min="0" value="4"></div>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">Legend font scale</label><input id="f-lfscale" type="number" step="0.05" min="0.3" max="3" placeholder="= font scale"></div>
+        <div><label class="f">Colour by</label><select id="f-colorby" title="One colour per source file, or one per series"><option value="file">source file</option><option value="series">series</option></select></div>
+      </div>
       <label class="chk" style="margin-top:6px"><input id="f-minor" type="checkbox" checked="">minor ticks</label>
-      <div class="hint">Tip: drag the figure's bottom-right corner to resize it.</div>
+      <div class="hint">Tip: drag the figure's bottom-right corner to resize it. Double-click any colour box (series list, legend list or the legend on the figure) to change a colour, by picker or hex code.</div>
       <hr>
       <div class="grid2">
         <label class="chk"><input id="f-boldticks" type="checkbox">bold ticks</label>
@@ -742,11 +758,39 @@ pre.script{background:#12171c;color:#dfe6ec;padding:10px;font-family:var(--mono)
       </div>
       <div id="blk-out" class="hint"></div>
     </div></div>
+    <div class="sec" id="sec-area"><h3>Area under the curve</h3><div class="body">
+      <div class="grid2">
+        <div><label class="f">Series</label><select id="area-series"></select></div>
+        <div><label class="f">Integrate</label><select id="area-var"><option value="x">∫ y dx (area under y)</option><option value="y">∫ x dy (area beside x)</option></select></div>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">From (blank = start)</label><input id="area-a" type="number" placeholder="min"></div>
+        <div><label class="f">To (blank = end)</label><input id="area-b" type="number" placeholder="max"></div>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label class="f">Baseline</label><select id="area-base"><option value="zero">zero</option><option value="line">straight line between the ends</option></select></div>
+        <div style="display:flex;align-items:flex-end"><button id="area-view" class="wide" title="Use the X (or Y) window currently visible on the figure">Use current view</button></div>
+      </div>
+      <label class="chk" style="margin-top:6px"><input id="area-shade" type="checkbox" checked>shade the area on the figure</label>
+      <div class="row" style="margin-top:6px">
+        <button id="area-run" class="pri" style="flex:1">Calculate area</button>
+        <button id="area-clear">Clear</button>
+      </div>
+      <div id="area-out" style="margin-top:6px"></div>
+      <div class="hint">Trapezoidal rule on the plotted (transformed / processed) points, sorted by the integration variable, with linear interpolation at the range ends.</div>
+    </div></div>
     <div class="sec"><h3>All visible series</h3><div class="body"><div id="stats-table"><div class="hint">Nothing visible.</div></div></div></div>
   </div>
 </div>
 </div>
 
+<div id="color-pop" hidden>
+  <div class="cp-name" id="cp-name"></div>
+  <div class="row"><input id="cp-color" type="color" style="flex:0 0 46px"><input id="cp-hex" type="text" class="mono" maxlength="9" placeholder="#1f77b4 or 1f77b4"></div>
+  <div class="cp-pal" id="cp-pal"></div>
+  <label class="chk" style="margin-top:6px"><input id="cp-file" type="checkbox"><span id="cp-file-lab">all series from this source</span></label>
+  <div class="row" style="margin-top:8px"><button id="cp-cancel">Cancel</button><button id="cp-ok" class="pri" style="flex:1">Apply</button></div>
+</div>
 <div id="ctx-menu" hidden>
   <button data-act="png">Save as PNG</button>
   <button data-act="svg">Save as SVG</button>
@@ -2149,6 +2193,7 @@ function buildFigure(spec) {
   const fs = 11 * (S.fontScale || 1);          // tick label size
   const fsAx = 12.5 * (S.fontScale || 1);      // axis label size
   const fsTi = 14 * (S.fontScale || 1);        // title size
+  const fsLg = 11 * (+S.legendFontScale > 0 ? +S.legendFontScale : (S.fontScale || 1)); // legend size
   const axes = (S.axes && S.axes.length ? S.axes : [{ id: 'y', label: 'y', side: 'left' }]);
   const series = (S.series || []).filter(s => s.visible !== false && s.points && s.points.length);
   const fits = (S.fits || []).filter(f => f.points && f.points.length);
@@ -2211,7 +2256,7 @@ function buildFigure(spec) {
   if (lgForMargin.show !== false && lgForMargin.pos === 'outside') {
     const legendItems = series.map((s, i) => ({ label: s.label || 'series ' + (i + 1) }));
     fits.forEach(f => { if (f.label) legendItems.push({ label: f.label }); });
-    if (legendItems.length) outsideLegendW = legendMetrics(legendItems, fs, lgForMargin).w + 18;
+    if (legendItems.length) outsideLegendW = legendMetrics(legendItems, fsLg, lgForMargin).w + 18;
   }
   const mL = 14 + (leftAxes.length ? leftAxes.reduce((s, a) => s + tickWidth(a), 0) : 30);
   const mR = 14 + (rightAxes.length ? rightAxes.reduce((s, a) => s + tickWidth(a), 0) : 8) + outsideLegendW;
@@ -2382,7 +2427,7 @@ function buildFigure(spec) {
     if (a.arrow !== false) out.push(`<path d="M${num(tx)},${num(tyy)}L${num(px)},${num(py)}" stroke="${a.color || '#111'}" stroke-width="0.9"/><circle cx="${num(px)}" cy="${num(py)}" r="2" fill="${a.color || '#111'}"/>`);
     const lines = String(a.text).split('\n');
     const wpx = lines.reduce((m, l) => Math.max(m, richLen(l)), 1) * fs * 0.55 + 8;
-    if (a.box !== false) out.push(`<rect x="${num(tx - 4)}" y="${num(tyy - fs)}" width="${num(wpx)}" height="${num(lines.length * fs * 1.25 + 4)}" fill="#ffffff" fill-opacity="0.82" stroke="${a.color || '#111'}" stroke-width="0.5"/>`);
+    if (a.box !== false) out.push(`<rect x="${num(tx - 4)}" y="${num(tyy - fs)}" width="${num(wpx)}" height="${num(lines.length * fs * 1.25 + 4)}" fill="#ffffff" fill-opacity="0.82" stroke="none"/>`);
     lines.forEach((l, i) => out.push(`<text x="${num(tx)}" y="${num(tyy + i * fs * 1.25)}" font-size="${num(fs)}" fill="${a.color || '#111'}">${richSVG(l, fs)}</text>`));
   });
 
@@ -2478,10 +2523,10 @@ function buildFigure(spec) {
     }));
     fits.forEach(f => { if (f.label) entries.push({ id: f._sid, fit: true, label: f.label, color: f.color || '#111', type: 'line', dash: f.dash || 'dashed' }); });
     if (entries.length) {
-      out.push(legendSVG(entries, { L, R, T, B }, fs, lg, spine, S.legendBg || '#ffffff'));
-      const m = legendMetrics(entries, fs, lg), at = legendOrigin(lg.pos, { L, R, T, B }, m);
+      out.push(legendSVG(entries, { L, R, T, B }, fsLg, lg, spine, S.legendBg || '#ffffff'));
+      const m = legendMetrics(entries, fsLg, lg), at = legendOrigin(lg.pos, { L, R, T, B }, m);
       legendBox = { x: at.x, y: at.y, w: m.w, h: m.h, rows: m.rows, rowH: m.rowH, colW: m.colW,
-        ids: entries.map(e => e.id), fits: entries.map(e => !!e.fit) };
+        sampleW: m.sampleW, ids: entries.map(e => e.id), fits: entries.map(e => !!e.fit) };
     }
   }
 
@@ -2621,7 +2666,8 @@ function buildGrid(spec) {
   return { svg: parts.join('\n'), cols, rows, width: W, height: H, panelMeta };
 }
 
-const API = { buildFigure, buildGrid, makeScale, envelope, PALETTES, MARKERS, DASHES, FONTS, markerPath, esc, parseRich, richSVG, richLen, richMathtext };
+function richIsCommand(name) { return RICH_SYM[name] !== undefined || RICH_ACCENT[name] !== undefined; }
+const API = { buildFigure, buildGrid, makeScale, envelope, PALETTES, MARKERS, DASHES, FONTS, markerPath, esc, parseRich, richSVG, richLen, richMathtext, richIsCommand };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.PFPlot = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -2644,7 +2690,8 @@ const state = {
     panels: false, panelCols: 0,
     width: 900, height: 560, font: 'sans', fontScale: 1, frame: 'box', grid: 'none',
     minorTicks: true, tickDir: 'in', plotType: 'line', palette: 'tab10',
-    boldTicks: false, boldAxes: false, boldLines: false, boldTitle: false
+    boldTicks: false, boldAxes: false, boldLines: false, boldTitle: false,
+    lineWidth: 1.5, markerSize: 4, legendFontScale: '', colorBy: 'file'
   },
   legend: { show: true, pos: 'upper left', cols: 1, frame: true },
   refs: [], annos: [], bands: [],
@@ -2966,6 +3013,25 @@ function nextColor() {
   const pal = P.PALETTES[state.fig.palette] || P.PALETTES.tab10;
   return pal[colorCursor++ % pal.length];
 }
+// In "colour by source file" mode every series from one file shares that file's colour.
+function fileColor(f) {
+  if (!f) return nextColor();
+  if (!f.color) f.color = nextColor();
+  return f.color;
+}
+function normHex(v) {
+  let t = String(v || '').trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(t)) t = t.split('').map(c => c + c).join('');
+  return /^[0-9a-f]{6}$/i.test(t) ? '#' + t.toLowerCase() : null;
+}
+function recolorAll() {
+  colorCursor = 0;
+  state.files.forEach(f => { f.color = null; });
+  if (state.fig.colorBy === 'file') {
+    state.series.forEach(s => { if (!s.distinct) s.color = fileColor(fileById(s.fileId)); });
+    state.series.forEach(s => { if (s.distinct) s.color = nextColor(); });
+  } else state.series.forEach(s => { s.color = nextColor(); });
+}
 
 /* ---------- file intake ------------------------------------- */
 
@@ -3081,9 +3147,11 @@ function updatePrimaryLabelsFromLastPlotted() {
 }
 
 function addSeries(fileId, xi, yi, opts) {
+  opts = opts || {};
+  const color = opts.color || (state.fig.colorBy === 'file' && !opts.distinct ? fileColor(fileById(fileId)) : nextColor());
   const s = Object.assign({
-    id: uid++, fileId, xi, yi, ei: -1, label: '', color: nextColor(), type: '',
-    marker: 'circle', dash: 'solid', lw: 1.5, ms: 4, alpha: 1, z: 0,
+    id: uid++, fileId, xi, yi, ei: -1, label: '', color, type: '',
+    marker: 'circle', dash: 'solid', lw: +state.fig.lineWidth || 1.5, ms: +state.fig.markerSize || 4, alpha: 1, z: 0,
     hollow: false, errbars: false, axis: 'y', visible: true,
     xop: '', yop: '', proc: 'none', procp: 11, decim: 1, sort: 0, slice: '', fit: null
   }, opts || {});
@@ -3150,7 +3218,7 @@ function buildSpec(overrides) {
     axes, series, fits, bands: state.bands, xCategories,
     annotations: state.annos, hlines: state.refs.filter(r => r.kind === 'h'),
     vlines: state.refs.filter(r => r.kind === 'v'),
-    legend: state.legend
+    legend: state.legend, legendFontScale: F.legendFontScale
   }, overrides || {});
 }
 function shade(hex) {
@@ -3259,7 +3327,7 @@ function doRender() {
   if (!state.series.length) say('No series yet. Pick X and Y columns, then “Add series”.');
   else if (!nvis) say('All series hidden.', 'warn');
   else if (!npts) say('Series contain no finite points — check transforms or the parsed columns.', 'warn');
-  renderSourceList(); renderSeriesList(); renderAxesList(); renderLegendLabels();
+  renderSourceList(); renderSeriesList(); renderAxesList(); renderLegendLabels(); refreshAreaSeries();
   renderRefList(); renderAnnoList(); renderStatsTable(); renderFitTable();
 }
 
@@ -3339,8 +3407,13 @@ function renderSeriesList() {
   const box = $('series-list'); box.innerHTML = '';
   state.series.forEach((s, i) => {
     const d = el('div', { className: 'item' + (s.id === state.selSeries ? ' on' : '') });
-    const sw = el('span', { className: 'swatch' }); sw.style.background = s.color;
+    const sw = el('span', { className: 'swatch pick', title: 'Double-click to change colour' }); sw.style.background = s.color; sw.dataset.sid = s.id;
     const eye = el('button', { className: 'eye' + (s.visible ? '' : ' off'), title: 'Show/hide' }, s.visible ? '◉' : '○');
+    const up = el('button', { className: 'x ord', title: 'Move up (earlier in legend and draw order)' }, '▲');
+    const dn = el('button', { className: 'x ord', title: 'Move down' }, '▼');
+    up.onclick = ev => { ev.stopPropagation(); moveSeries(s, -1); };
+    dn.onclick = ev => { ev.stopPropagation(); moveSeries(s, 1); };
+    up.disabled = i === 0; dn.disabled = i === state.series.length - 1;
     eye.onclick = ev => { ev.stopPropagation(); s.visible = !s.visible; render(); };
     const nm = el('span', { className: 'nm' }, esc(seriesName(s)) + (s.proc !== 'none' ? ' <span class="sub">[' + s.proc + ']</span>' : ''));
     const x = el('button', { className: 'x', title: 'Delete series' }, '✕');
@@ -3351,7 +3424,7 @@ function renderSeriesList() {
       if (state.selSeries === s.id) state.selSeries = null;
       syncSeriesEditor(); render();
     };
-    d.append(sw, eye, nm, x);
+    d.append(sw, eye, nm, up, dn, x);
     d.onclick = () => { state.selSeries = s.id; syncSeriesEditor(); render(); };
     box.appendChild(d);
   });
@@ -3428,12 +3501,16 @@ function renderLegendLabels() {
   if (!state.series.length) { box.innerHTML = '<div class="hint">No series yet.</div>'; return; }
   state.series.forEach(s => {
     const row = el('div', { className: 'row' }); row.style.marginTop = '4px';
-    const sw = el('span', { className: 'swatch', title: seriesName(s) }); sw.style.background = s.color;
+    const sw = el('span', { className: 'swatch pick', title: 'Double-click to change colour — ' + seriesName(s) }); sw.style.background = s.color; sw.dataset.sid = s.id;
+    const k = state.series.indexOf(s);
+    const up = el('button', { className: 'x ord', title: 'Move up' }, '▲'), dn = el('button', { className: 'x ord', title: 'Move down' }, '▼');
+    up.disabled = k === 0; dn.disabled = k === state.series.length - 1;
+    up.onclick = () => moveSeries(s, -1); dn.onclick = () => moveSeries(s, 1);
     const inp = el('input', { type: 'text', value: s.label || '', placeholder: autoLegend(s), title: seriesName(s) });
     inp.dataset.sid = s.id;
     if (!s.visible) inp.style.opacity = '0.55';
     inp.oninput = () => { s.label = inp.value; render(); };
-    row.append(sw, inp);
+    row.append(sw, inp, up, dn);
     box.appendChild(row);
   });
 }
@@ -3444,6 +3521,53 @@ function updateSliceNote(s) {
   const r = parseXRanges(s.slice);
   out.textContent = (r.ranges.length ? 'Showing x in ' + r.ranges.map(q => '[' + C.fmtSig(q[0], 6) + ', ' + C.fmtSig(q[1], 6) + ']').join(' ∪ ') + '.' : 'No valid range yet.') +
     (r.bad.length ? ' Ignored: ' + r.bad.join(', ') + '.' : '');
+}
+
+/* ---------- series order & colour picker -------------------- */
+function moveSeries(s, d) {
+  const i = state.series.indexOf(s), j = i + d;
+  if (i < 0 || j < 0 || j >= state.series.length) return;
+  state.series.splice(j, 0, state.series.splice(i, 1)[0]);
+  render();
+}
+let colorPop = null;
+function openColorPop(s, x, y) {
+  if (!s) return;
+  const f = fileById(s.fileId), n = state.series.filter(q => q.fileId === s.fileId).length;
+  colorPop = { s, orig: new Map(state.series.map(q => [q.id, q.color])), origFile: f ? f.color : null, hex: normHex(s.color) || '#000000' };
+  $('cp-name').textContent = seriesLabel(s);
+  $('cp-name').title = seriesName(s);
+  $('cp-color').value = colorPop.hex; $('cp-hex').value = colorPop.hex;
+  $('cp-file').checked = state.fig.colorBy === 'file' && !s.distinct && n > 1;
+  $('cp-file').disabled = n < 2;
+  $('cp-file-lab').textContent = 'all ' + n + ' series from “' + (f ? f.name : '?') + '”';
+  const pal = P.PALETTES[state.fig.palette] || P.PALETTES.tab10;
+  $('cp-pal').innerHTML = pal.concat(['#000000', '#555555', '#999999']).map(c => `<span data-c="${c}" title="${c}" style="background:${c}"></span>`).join('');
+  const m = $('color-pop');
+  m.hidden = false;
+  m.style.left = Math.max(4, Math.min(x + 8, window.innerWidth - m.offsetWidth - 6)) + 'px';
+  m.style.top = Math.max(4, Math.min(y + 8, window.innerHeight - m.offsetHeight - 6)) + 'px';
+  setTimeout(() => { $('cp-hex').focus(); $('cp-hex').select(); }, 0);
+}
+function previewColor(hex) {
+  if (!colorPop || !hex) return;
+  colorPop.hex = hex;
+  state.series.forEach(q => { q.color = colorPop.orig.get(q.id); });
+  const all = $('cp-file').checked;
+  state.series.forEach(q => { if (q === colorPop.s || (all && q.fileId === colorPop.s.fileId)) q.color = hex; });
+  render();
+}
+function closeColorPop(apply) {
+  if (!colorPop) return;
+  const cp = colorPop; colorPop = null;
+  $('color-pop').hidden = true;
+  if (!apply) { state.series.forEach(q => { if (cp.orig.has(q.id)) q.color = cp.orig.get(q.id); }); }
+  else {
+    const f = fileById(cp.s.fileId);
+    if ($('cp-file').checked && f) f.color = cp.hex;
+    say('Colour set to ' + cp.hex + ($('cp-file').checked ? ' for every series from “' + (f ? f.name : '') + '”.' : ' for “' + seriesLabel(cp.s) + '”.'), 'ok');
+  }
+  syncSeriesEditor(); render();
 }
 
 /* ---------- jump to the controls for what was double-clicked ---- */
@@ -3532,7 +3656,8 @@ function hitInFigure(fig, list, px, py) {
     const c = Math.max(0, Math.floor((px - lg.x - 6) / lg.colW));
     const r = Math.max(0, Math.min(lg.rows - 1, Math.floor((py - lg.y - 4) / lg.rowH)));
     const k = c * lg.rows + r;
-    return { kind: 'legend', id: lg.ids[k] };
+    const inSample = px - (lg.x + 6 + c * lg.colW) <= (lg.sampleW || 26) + 3;
+    return { kind: inSample && !lg.fits[k] ? 'swatch' : 'legend', id: lg.ids[k] };
   }
   if (px >= L.L && px <= L.R && py >= L.T && py <= L.B) {
     const hit = nearestLine(fig, list, px, py);
@@ -3552,7 +3677,7 @@ function hitTest(px, py) {
       const s = plotted && state.series.find(x => x.id === plotted._id);
       const sc = fig.yScales[fig.axesUsed[0].id];
       const hit = hitInFigure(fig, s ? [{ s, sc }] : [], lx, ly);
-      if (hit.kind === 'legend' && s) hit.id = s.id;
+      if ((hit.kind === 'legend' || hit.kind === 'swatch') && s) hit.id = s.id;
       if (hit.kind === 'y' && s) return { kind: 'series', series: s };
       return hit;
     }
@@ -3753,7 +3878,7 @@ function syncSeriesEditor() {
   $('s-err').innerHTML = optionsFor(f, s.ei, true);
   $('s-axis').innerHTML = state.axes.map(a => `<option value="${a.id}"${a.id === s.axis ? ' selected' : ''}>${a.id}${a.label ? ' — ' + esc(a.label) : ''}</option>`).join('');
   $('s-type').value = s.type; $('s-marker').value = s.marker; $('s-dash').value = s.dash;
-  $('s-color').value = s.color; $('s-lw').value = s.lw; $('s-ms').value = s.ms;
+  $('s-color').value = normHex(s.color) || '#000000'; $('s-hex').value = s.color; $('s-lw').value = s.lw; $('s-ms').value = s.ms;
   $('s-alpha').value = s.alpha; $('s-z').value = s.z;
   $('s-hollow').checked = s.hollow; $('s-errbars').checked = s.errbars;
   $('s-xop').value = s.xop; $('s-yop').value = s.yop;
@@ -3824,6 +3949,81 @@ function renderStatsTable() {
       <td class="n">${C.fmtSig(st.std)}</td><td class="n">${C.fmtSig(st.min)}</td><td class="n">${C.fmtSig(st.max)}</td></tr>`;
   });
   $('stats-table').innerHTML = h + '</table>';
+}
+
+/* ---------- area under the curve ---------------------------- */
+function noteLines(text) {
+  // "\n" breaks the line unless it starts a symbol such as \nu, \nabla, \neq
+  return String(text).replace(/\\n([A-Za-z]*)/g, (m, w) => (w && P.richIsCommand('n' + w)) ? m : '\n' + w);
+}
+function refreshAreaSeries() {
+  const sel = $('area-series'); if (!sel || document.activeElement === sel) return;
+  const prev = +sel.value;
+  sel.innerHTML = state.series.map(s => `<option value="${s.id}">${esc(seriesLabel(s))}</option>`).join('');
+  const want = state.series.some(s => s.id === prev) ? prev : state.selSeries;
+  if (want !== null && want !== undefined) sel.value = want;
+}
+function curveArea(pts, useY, a, b, baseline) {
+  // integrate v dt, t = x (or y), v = y (or x), over [a, b]
+  const q = pts.map(p => useY ? [p[1], p[0]] : [p[0], p[1]]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .sort((m, n) => m[0] - n[0]);
+  if (q.length < 2) return null;
+  const lo = Number.isFinite(a) ? a : q[0][0], hi = Number.isFinite(b) ? b : q[q.length - 1][0];
+  const t0 = Math.max(Math.min(lo, hi), q[0][0]), t1 = Math.min(Math.max(lo, hi), q[q.length - 1][0]);
+  if (!(t1 > t0)) return null;
+  const seg = [[t0, C.interpAt(q, t0)]];
+  q.forEach(p => { if (p[0] > t0 && p[0] < t1) seg.push(p); });
+  seg.push([t1, C.interpAt(q, t1)]);
+  const v0 = seg[0][1], v1 = seg[seg.length - 1][1];
+  const base = t => baseline === 'line' ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : 0;
+  let area = 0, absArea = 0, pos = 0, neg = 0;
+  for (let i = 1; i < seg.length; i++) {
+    const [ta, va] = seg[i - 1], [tb, vb] = seg[i];
+    const ya = va - base(ta), yb = vb - base(tb), dt = tb - ta;
+    const A = 0.5 * (ya + yb) * dt;
+    area += A;
+    if (ya * yb >= 0) { absArea += Math.abs(A); if (A >= 0) pos += A; else neg += A; }
+    else { // split at the crossing
+      const tc = dt * Math.abs(ya) / (Math.abs(ya) + Math.abs(yb));
+      const A1 = 0.5 * ya * tc, A2 = 0.5 * yb * (dt - tc);
+      absArea += Math.abs(A1) + Math.abs(A2);
+      [A1, A2].forEach(v => { if (v >= 0) pos += v; else neg += v; });
+    }
+  }
+  return { area, absArea, pos, neg, t0, t1, n: seg.length, seg, base, useY };
+}
+function runArea() {
+  const s = state.series.find(q => q.id === +$('area-series').value);
+  if (!s) { say('Add a series first.', 'warn'); return; }
+  const useY = $('area-var').value === 'y';
+  const a = $('area-a').value === '' ? NaN : +$('area-a').value, b = $('area-b').value === '' ? NaN : +$('area-b').value;
+  const r = curveArea(computeSeries(s), useY, a, b, $('area-base').value);
+  if (!r) { $('area-out').innerHTML = '<div class="hint">No points inside that range.</div>'; say('No points inside that range.', 'warn'); return; }
+  const v = useY ? 'y' : 'x', w = useY ? 'x' : 'y';
+  $('area-out').innerHTML = `<div class="eqbox">∫ ${w} d${v} = <b>${C.fmtSig(r.area, 7)}</b></div>
+    <table class="t" style="margin-top:4px">
+      <tr><th>${v} range</th><td class="n">${C.fmtSig(r.t0, 6)} → ${C.fmtSig(r.t1, 6)}</td></tr>
+      <tr><th>|area| (∫|${w}| d${v})</th><td class="n">${C.fmtSig(r.absArea, 7)}</td></tr>
+      <tr><th>positive part</th><td class="n">${C.fmtSig(r.pos, 7)}</td></tr>
+      <tr><th>negative part</th><td class="n">${C.fmtSig(r.neg, 7)}</td></tr>
+      <tr><th>points used</th><td class="n">${r.n}</td></tr>
+      <tr><th>baseline</th><td class="n">${$('area-base').value === 'line' ? 'line between ends' : 'zero'}</td></tr>
+    </table>
+    <div class="row" style="margin-top:6px"><button id="area-copy" style="flex:1">Copy value</button><button id="area-note" style="flex:1">Note on figure</button></div>`;
+  $('area-copy').onclick = () => navigator.clipboard.writeText(String(r.area)).then(() => say('Area copied.', 'ok'), () => say('Clipboard blocked by the browser.', 'warn'));
+  $('area-note').onclick = () => {
+    const mid = r.seg[Math.floor(r.seg.length / 2)];
+    const px = useY ? mid[1] : mid[0], py = useY ? mid[0] : mid[1];
+    state.annos.push({ x: px, y: py, axis: s.axis, text: 'Area = ' + C.fmtSig(r.area, 5), dx: 10, dy: -22 });
+    render();
+  };
+  state.bands = state.bands.filter(bd => !bd.area);
+  if ($('area-shade').checked && !useY) {
+    state.bands.push({ area: true, axis: s.axis, color: s.color, alpha: 0.22,
+      points: r.seg.map(p => { const b0 = r.base(p[0]); return [p[0], Math.min(b0, p[1]), Math.max(b0, p[1])]; }) });
+  }
+  render();
+  say('Area under “' + seriesLabel(s) + '” = ' + C.fmtSig(r.area, 7) + (useY ? '' : ' (x ' + C.fmtSig(r.t0, 5) + ' → ' + C.fmtSig(r.t1, 5) + ')') + '.', 'ok');
 }
 
 /* ---------- fitting ----------------------------------------- */
@@ -4035,13 +4235,14 @@ function setupOverlay() {
       const hit = hitTest((ev.clientX - r.left) * W / Math.max(1, r.width), (ev.clientY - r.top) * Hh / Math.max(1, r.height));
       if (hit.kind === 'series') { openSeries(hit.series); return; }
       if (hit.kind === 'fit') { openSeries(hit.series, 'pane-fit'); return; }
-      if (hit.kind === 'legend') { openAxesSection('legend', hit.id); return; }
+      if (hit.kind === 'swatch') { const s = state.series.find(q => q.id === hit.id); if (s) { openColorPop(s, ev.clientX, ev.clientY); return; } }
+      if (hit.kind === 'legend' || hit.kind === 'swatch') { openAxesSection('legend', hit.id); return; }
       if (hit.kind === 'title' || hit.kind === 'x' || hit.kind === 'y') { openAxesSection(hit.kind); return; }
     }
     const d = dataAt(ev); if (!d) return;
-    const text = prompt('Note text (\\n for a second line):');
+    const text = prompt('Note text. Math works: \\sigma \\epsilon \\Delta \\AA \\times \\pm, x^2, 10^{-3}, \\sigma_{xx}. Use \\n for a second line.');
     if (!text) return;
-    state.annos.push({ x: d.x, y: d.y, axis: d.axis, text: text.replace(/\\n/g, '\n'), dx: 10, dy: -14 });
+    state.annos.push({ x: d.x, y: d.y, axis: d.axis, text: noteLines(text), dx: 10, dy: -14 });
     render();
   });
   ov.addEventListener('contextmenu', ev => {
@@ -4511,9 +4712,9 @@ function pythonScript() {
       state.annos.forEach(a => {
         L.push(axv + '.annotate(' + qt(String(a.text)).replace(/\n/g, '\\n') + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
           (a.dx || 10) + ', ' + (-(a.dy || -14)) + '), textcoords="offset points",');
-        L.push('            bbox=dict(fc="white", ec="black", lw=0.5, alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
+        L.push('            bbox=dict(fc="white", ec="none", alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
       });
-      if (state.legend.show) L.push(axv + '.legend(loc=' + q(pyLoc(state.legend.pos)) + legendAnchor + ', ncol=' + state.legend.cols + ', frameon=' + (state.legend.frame ? 'True' : 'False') + ', fontsize=' + (10 * F.fontScale).toFixed(1) + ')');
+      if (state.legend.show) L.push(axv + '.legend(loc=' + q(pyLoc(state.legend.pos)) + legendAnchor + ', ncol=' + state.legend.cols + ', frameon=' + (state.legend.frame ? 'True' : 'False') + ', fontsize=' + (10 * (+F.legendFontScale > 0 ? +F.legendFontScale : F.fontScale)).toFixed(1) + ')');
       L.push('');
     }
   });
@@ -4547,14 +4748,14 @@ function pythonScript() {
     state.annos.forEach(a => {
       L.push('ax.annotate(' + qt(String(a.text)).replace(/\n/g, '\\n') + ', xy=(' + a.x + ', ' + a.y + '), xytext=(' +
         (a.dx || 10) + ', ' + (-(a.dy || -14)) + '), textcoords="offset points",');
-      L.push('            bbox=dict(fc="white", ec="black", lw=0.5, alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
+      L.push('            bbox=dict(fc="white", ec="none", alpha=0.85), arrowprops=dict(arrowstyle="-", lw=0.8))');
     });
     if (state.legend.show) {
       const axisVars = ['ax'].concat(Object.values(extra));
       L.push('_handles, _labels = [], []');
       axisVars.forEach(v => L.push('_h, _l = ' + v + '.get_legend_handles_labels(); _handles += _h; _labels += _l'));
       L.push('ax.legend(_handles, _labels, loc=' + q(pyLoc(state.legend.pos)) + legendAnchor + ', ncol=' + state.legend.cols +
-        ', frameon=' + (state.legend.frame ? 'True' : 'False') + ', fontsize=' + (10 * F.fontScale).toFixed(1) + ')');
+        ', frameon=' + (state.legend.frame ? 'True' : 'False') + ', fontsize=' + (10 * (+F.legendFontScale > 0 ? +F.legendFontScale : F.fontScale)).toFixed(1) + ')');
     }
   }
   L.push('');
@@ -4794,7 +4995,7 @@ function buildSessionPayload() {
   return {
     format: 'plotforge/2', saved: new Date().toISOString(),
     files: state.files.map(f => ({
-      id: f.id, name: f.name, note: f.note || '', opts: cloneJSON(f.opts), raw: f.raw,
+      id: f.id, name: f.name, note: f.note || '', color: f.color || null, opts: cloneJSON(f.opts), raw: f.raw,
       derivedColumns: savedDerivedColumns(f)
     })),
     currentPlot: capturePlotSnapshot(),
@@ -4813,7 +5014,7 @@ function loadSession(text) {
   if (!p || !['plotforge/1', 'plotforge/2'].includes(p.format) || !Array.isArray(p.files)) { say('Not a PlotForge session file.', 'err'); return; }
   state.files = p.files.map(f => {
     const g = {
-      id: f.id, name: f.name, short: sourceStem(f.name), raw: f.raw, note: f.note || '',
+      id: f.id, name: f.name, short: sourceStem(f.name), raw: f.raw, note: f.note || '', color: f.color || null,
       opts: Object.assign({ delimiter: 'auto', headerMode: 'auto', headerRow: 1, skipRows: 0, comment: '#!%', decimalComma: false }, f.opts || {})
     };
     reparse(g, true); restoreDerivedColumns(g, f.derivedColumns || []); return g;
@@ -4843,7 +5044,8 @@ const FIG_BIND = [
   ['f-w', 'width'], ['f-h', 'height'], ['f-font', 'font'], ['f-fscale', 'fontScale'],
   ['f-frame', 'frame'], ['f-grid', 'grid'], ['f-tickdir', 'tickDir'], ['f-minor', 'minorTicks'],
   ['f-boldticks', 'boldTicks'], ['f-boldaxes', 'boldAxes'], ['f-boldlines', 'boldLines'], ['f-boldtitle', 'boldTitle'],
-  ['plot-type', 'plotType'], ['palette', 'palette']
+  ['plot-type', 'plotType'], ['palette', 'palette'],
+  ['f-lw-all', 'lineWidth'], ['f-ms-all', 'markerSize'], ['f-lfscale', 'legendFontScale'], ['f-colorby', 'colorBy']
 ];
 function syncFigureInputs() {
   $('f-title').value = state.fig.title || '';
@@ -5036,7 +5238,7 @@ function boot() {
       const gc = f.columns[gi], groups = groupValues(gc);
       if (!groups.length) { say('Column “' + gc.name + '” has no usable values to group by.', 'warn'); return; }
       if (groups.length > 30 && !confirm('“' + gc.name + '” has ' + groups.length + ' distinct values. Create ' + groups.length + ' series?')) return;
-      groups.forEach(g => addSeries(f.id, xi, yi, { gi, gv: g.v, gl: g.label }));
+      groups.forEach(g => addSeries(f.id, xi, yi, { gi, gv: g.v, gl: g.label, distinct: true }));
       syncSeriesEditor(); render();
       say('Grouped by “' + gc.name + '”: ' + groups.length + ' series added (one per value).', 'ok');
       return;
@@ -5099,7 +5301,7 @@ function boot() {
     const ranges = sliceRanges(s);
     if (!ranges.length) { say('Enter X ranges in “Slice by X ranges” first, e.g. 1:20, 20:30.', 'warn'); return; }
     const made = ranges.map(r => Object.assign({}, s, {
-      id: uid++, color: nextColor(), fit: null, label: '', visible: true,
+      id: uid++, color: nextColor(), distinct: true, fit: null, label: '', visible: true,
       slice: C.fmtSig(r[0], 10) + ':' + C.fmtSig(r[1], 10)
     }));
     s.visible = false;
@@ -5108,6 +5310,50 @@ function boot() {
     syncSeriesEditor(); render();
     say('Split into ' + made.length + ' series, one per X range. The original series is hidden, not deleted.', 'ok');
   };
+  // double-click a colour box (series list, legend list) to change the colour
+  ['series-list', 'l-labels'].forEach(id => $(id).addEventListener('dblclick', ev => {
+    const sw = ev.target.closest('.swatch[data-sid]'); if (!sw) return;
+    ev.stopPropagation();
+    openColorPop(state.series.find(q => q.id === +sw.dataset.sid), ev.clientX, ev.clientY);
+  }));
+  $('cp-color').addEventListener('input', () => { $('cp-hex').value = $('cp-color').value; previewColor($('cp-color').value); });
+  $('cp-hex').addEventListener('input', () => {
+    const h = normHex($('cp-hex').value);
+    $('cp-hex').style.borderColor = h || !$('cp-hex').value.trim() ? '' : 'var(--danger)';
+    if (h) { $('cp-color').value = h; previewColor(h); }
+  });
+  $('cp-hex').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); closeColorPop(true); } });
+  $('cp-pal').addEventListener('click', e => {
+    const c = e.target.dataset && e.target.dataset.c; if (!c) return;
+    $('cp-color').value = c; $('cp-hex').value = c; previewColor(c);
+  });
+  $('cp-file').addEventListener('change', () => previewColor(colorPop && colorPop.hex));
+  $('cp-ok').onclick = () => closeColorPop(true);
+  $('cp-cancel').onclick = () => closeColorPop(false);
+  document.addEventListener('mousedown', e => { if (colorPop && !$('color-pop').contains(e.target)) closeColorPop(true); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && colorPop) closeColorPop(false); });
+  // series editor: colour picker + hex code
+  $('s-color').addEventListener('input', () => { $('s-hex').value = $('s-color').value; });
+  $('s-hex').addEventListener('change', () => {
+    const s = selSeries(); if (!s) return;
+    const h = normHex($('s-hex').value);
+    if (!h) { say('Not a hex colour — use e.g. #1f77b4 or 1f77b4.', 'warn'); $('s-hex').value = s.color; return; }
+    s.color = h; $('s-color').value = h; $('s-hex').value = h; render();
+  });
+  // Figure: global line width / marker size, colour mode
+  $('f-lw-all').addEventListener('input', () => {
+    const v = parseFloat($('f-lw-all').value); if (!Number.isFinite(v) || v < 0) return;
+    state.series.forEach(s => { s.lw = v; }); syncSeriesEditor();
+  });
+  $('f-ms-all').addEventListener('input', () => {
+    const v = parseFloat($('f-ms-all').value); if (!Number.isFinite(v) || v < 0) return;
+    state.series.forEach(s => { s.ms = v; }); syncSeriesEditor();
+  });
+  $('f-colorby').addEventListener('change', () => {
+    state.fig.colorBy = $('f-colorby').value;
+    recolorAll(); syncSeriesEditor(); render();
+    say(state.fig.colorBy === 'file' ? 'Colours by source file: every series from one file shares a colour (group-by and slice splits stay distinct).' : 'Colours by series.', 'ok');
+  });
   $('l-auto').onclick = () => {
     if (!state.series.some(s => s.label)) { say('All legend labels are already automatic.', 'ok'); return; }
     if (!confirm('Clear every custom legend label and use the automatic names?')) return;
@@ -5140,13 +5386,7 @@ function boot() {
   };
   $('s-up').onclick = () => moveSel(-1);
   $('s-down').onclick = () => moveSel(1);
-  function moveSel(d) {
-    const s = selSeries(); if (!s) return;
-    const i = state.series.indexOf(s), j = i + d;
-    if (j < 0 || j >= state.series.length) return;
-    state.series.splice(j, 0, state.series.splice(i, 1)[0]);
-    render();
-  }
+  function moveSel(d) { const s = selSeries(); if (s) moveSeries(s, d); }
 
   // ---- derived column
   $('btn-calc').onclick = () => {
@@ -5204,8 +5444,7 @@ function boot() {
     });
   });
   $('btn-recolor').onclick = () => {
-    colorCursor = 0;
-    state.series.forEach(s => s.color = nextColor());
+    recolorAll();
     syncSeriesEditor(); render();
     say('Palette re-applied.', 'ok');
   };
@@ -5245,6 +5484,18 @@ function boot() {
   $('fit-model').onchange = () => { if ($('fit-model').value) runFit(false); };
   ['fit-x0', 'fit-x1'].forEach(id => $(id).addEventListener('change', () => { if ($('fit-model').value) runFit(true); }));
   ['fit-extrap', 'fit-label'].forEach(id => $(id).addEventListener('change', () => { if ($('fit-model').value) runFit(true); }));
+  $('area-run').onclick = runArea;
+  $('area-clear').onclick = () => { state.bands = state.bands.filter(bd => !bd.area); $('area-out').innerHTML = ''; render(); };
+  $('area-view').onclick = () => {
+    let v = null;
+    if ($('area-var').value === 'y') {
+      const s = state.series.find(q => q.id === +$('area-series').value);
+      const fig = lastFig; if (fig && s) { const sc = fig.yScales[s.axis] || fig.yScales[fig.axesUsed[0].id]; v = [sc.lo, sc.hi]; }
+    } else v = currentXView();
+    if (!v || !Number.isFinite(v[0]) || !Number.isFinite(v[1])) { say('Plot something first.', 'warn'); return; }
+    $('area-a').value = +C.fmtSig(v[0], 8); $('area-b').value = +C.fmtSig(v[1], 8);
+  };
+  document.querySelector('.tabs button[data-pane="pane-stats"]').addEventListener('click', refreshAreaSeries);
   $('blk-run').onclick = () => {
     const s = selSeries(); if (!s) { say('Select a series first.', 'warn'); return; }
     const r = C.blockAverage(inRange(computeSeries(s)), +$('blk-n').value || 5);
@@ -5614,6 +5865,7 @@ Figures as SVG (text stays text) or PNG up to 8×. The Python export rebuilds th
 <li><b>X ranges</b> in Export data keep only rows whose x lies inside any listed window, e.g. <code>10:100, 200:500</code> (bounds inclusive).</li>
 <li><b>Copy PNG</b> in Export figure puts the figure on the clipboard at the chosen raster scale.</li>
 <li>Every downloaded file name carries the date (YYYY-MM-DD).</li>
+<li><b>Colours</b>: by default every series from one source file shares that file's colour (Figure → Colour by). Double-click any colour box — in the series list, in Axes → Legend, or the line sample in the figure legend — to pick a colour or type a hex code. ▲ ▼ beside each series change its order. Figure → Canvas &amp; style sets the line width and marker size of all series at once and a separate legend font scale.</li>
 <li><b>Group by</b> under Series splits the chosen X/Y into one series per distinct value of another column.</li>
 <li>Drag the edges of the left panel, right panel, top bar or status bar to resize them; drag one nearly shut to collapse it, drag the thin strip back out to restore, double-click an edge to reset. Drag the figure's bottom-right corner to resize the figure.</li>
 <li><b>Double-click</b> a line (or bar, marker) to open its series; a fit curve opens the Fit tab. Double-clicking the title, an axis or the legend opens that section in the <b>Axes</b> tab, which now holds the title, X axis, Y axes, legend (including each series' legend label) and reference lines.</li>
